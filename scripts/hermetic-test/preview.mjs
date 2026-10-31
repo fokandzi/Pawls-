@@ -18,13 +18,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "..", "..");
+const fakeResend = process.env.PAWLS_PREVIEW_FAKE_RESEND === "1"; // read first: the scrub below matches it
 for (const key of Object.keys(process.env)) {
   if (/DATABASE|^PG|NEON|STRIPE|RESEND|UPLOADTHING|REVENUECAT|POSTHOG|VERCEL|MAIL_FROM|ATTRIBUTION/i.test(key)) delete process.env[key];
 }
 process.env.DATABASE_URL = "postgres://hermetic-sentinel.invalid:1/never";
 process.env.NODE_ENV = "development";
 process.env.PAWLS_DEV_MAIL_LINKS = "1";
-if (process.env.PAWLS_PREVIEW_FAKE_RESEND === "1") {
+if (fakeResend) {
   process.env.RESEND_API_KEY = "preview-only-not-a-key";
   process.env.PUBLIC_SITE_URL = "http://localhost:3000";
   const realFetch = globalThis.fetch;

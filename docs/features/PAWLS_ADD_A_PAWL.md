@@ -97,8 +97,12 @@ These follow from the requirements above; the owner can change any of them.
 - **Being removed by the inviter closes the old QR for that person.** Only a new QR
   from the inviter reopens it. Someone who removed the friendship themselves can
   rescan.
-- **Blocking hides a friendship rather than deleting it**, so unblocking restores it,
-  in line with blocks being recoverable.
+- **A block ends the friendship at once.** Unblocking restores neither the friendship
+  nor messaging; a fresh, explicit connection is needed. The blocked person cannot reuse
+  the blocker's old QR.
+- **Friends do not see each other's location**, and a hidden dog stays hidden from them.
+  Both remain visible only as they already were for matches.
+- **French copy uses "vous"**, the app's existing convention.
 - **Hiding a dog pauses its invitation** until the profile is public again.
 - **Both owners need a verified email** to create or confirm an invitation, the same
   rule discovery and messaging already apply.
