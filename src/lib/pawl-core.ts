@@ -21,6 +21,7 @@ import { sql } from "../db";
 import { trackServerEvent } from "./analytics";
 import { writeAudit } from "./auth/ensure";
 import { getCookie, requestIsSecure } from "./auth/session";
+import { isMissingTable } from "./pawl-relationship";
 
 const q = sql();
 
@@ -340,6 +341,28 @@ export async function friendsForUser(userId: number, userIsTest: boolean): Promi
   }));
 }
 
+/**
+ * People this user blocked after a friendship, so a block made from /friends can
+ * be undone (the unblock itself goes through the existing safety endpoint).
+ */
+export async function blockedFormerFriends(userId: number): Promise<{ other_user_id: number; name: string | null }[]> {
+  const rows = await q`
+    SELECT u.id AS other_user_id, COALESCE(d.dog_name, u.name) AS name
+    FROM blocks b
+    JOIN users u ON u.id = b.blocked_user_id
+    JOIN pawl_friendships f
+      ON f.user_low_id = LEAST(${userId}::int, u.id) AND f.user_high_id = GREATEST(${userId}::int, u.id)
+    LEFT JOIN LATERAL (
+      SELECT dog_name FROM dog_profiles
+      WHERE user_id = u.id AND is_demo = false AND source = ANY('{"user"}'::text[])
+      ORDER BY id ASC LIMIT 1
+    ) d ON true
+    WHERE b.blocker_user_id = ${userId}
+    ORDER BY b.id DESC
+  `;
+  return (rows as any[]).map((r) => ({ other_user_id: Number(r.other_user_id), name: r.name ?? null }));
+}
+
 /** Either side may remove. Someone else's friendship looks like a missing one. */
 export async function removeFriendship(userId: number, friendshipId: number): Promise<{ ok: boolean; status: number; error?: string }> {
   const updated = await q`
@@ -371,7 +394,7 @@ export async function noteFirstPawlMessage(senderUserId: number, conversationId:
     `;
     if (rows.length) await trackPawl("pawl_first_message", (rows[0] as any).joined_new_account ? "new" : "existing");
   } catch (err) {
-    console.error("[pawl] first-message note failed (non-fatal)", err);
+    if (!isMissingTable(err)) console.error("[pawl] first-message note failed (non-fatal)", err);
   }
 }
 
@@ -406,7 +429,7 @@ export async function bindCookieInvite(request: Request, userId: number, isNewAc
     await bindInvite(userId, invite.id, isNewAccount);
     if (isNewAccount) await trackPawl("pawl_signup", "new");
   } catch (err) {
-    console.error("[pawl] invite bind failed (non-fatal)", err);
+    if (!isMissingTable(err)) console.error("[pawl] invite bind failed (non-fatal)", err);
   }
 }
 
@@ -429,7 +452,7 @@ export async function resumeInvitePath(request: Request, userId: number): Promis
     const invite = await inviteFromCookie(request);
     return invite ? `/pawl/${invite.token}` : null;
   } catch (err) {
-    console.error("[pawl] invite resume failed (non-fatal)", err);
+    if (!isMissingTable(err)) console.error("[pawl] invite resume failed (non-fatal)", err);
     return null;
   }
 }

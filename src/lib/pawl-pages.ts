@@ -111,5 +111,9 @@ function body(lang: Lang, token: string, state: PawlPageState): { title: string;
 
 export function pawlPage(lang: Lang, token: string, state: PawlPageState, status: number): Response {
   const { title, inner } = body(lang, token, state);
-  return pageShell({ lang, title, inner, status, headers: { "Referrer-Policy": "same-origin" } });
+  return pageShell({ lang, title, inner, status, headers: {
+      "Referrer-Policy": "same-origin",
+      "X-Frame-Options": "DENY",
+      "Content-Security-Policy": "frame-ancestors 'none'",
+    } });
 }

@@ -30,6 +30,7 @@ function FriendsPage() {
   const [lang, setLang] = useState<Lang>("fr");
   const [status, setStatus] = useState<"loading" | "loggedOut" | "ready" | "error">("loading");
   const [friends, setFriends] = useState<Friend[]>([]);
+  const [blocked, setBlocked] = useState<{ other_user_id: number; name: string | null }[]>([]);
   const [reporting, setReporting] = useState<Friend | null>(null);
   const L = lang;
 
@@ -40,7 +41,9 @@ function FriendsPage() {
       setLang(normalizeLang(mine.user.lang));
       const res = await fetch("/api/pawl/friends", { headers: { accept: "application/json" } });
       if (!res.ok) return setStatus("error");
-      setFriends((await res.json()).friends);
+      const data = await res.json();
+      setFriends(data.friends);
+      setBlocked(data.blocked);
       setStatus("ready");
     } catch {
       setStatus("error");
@@ -103,6 +106,20 @@ function FriendsPage() {
                   onReport={() => setReporting(friend)}
                 />
               ))}
+            </div>
+          )}
+          {status === "ready" && blocked.length > 0 && (
+            <div className="mt-10">
+              <h2 className="text-sm font-semibold text-gray-600">{t("pawl.friends.blockedTitle", L)}</h2>
+              <p className="mt-1 text-xs text-gray-500">{t("pawl.friends.blockedNote", L)}</p>
+              <ul className="mt-3 space-y-2">
+                {blocked.map((b) => (
+                  <li key={b.other_user_id} className="flex items-center justify-between rounded-xl border border-[var(--pawls-cream-100)] bg-white px-4 py-2 text-sm text-gray-800">
+                    <span className="truncate">{b.name ?? "—"}</span>
+                    <button type="button" onClick={() => act("/api/safety/unblock", { userId: b.other_user_id })} className="text-xs font-medium text-gray-500 underline">{t("pawl.friends.unblock", L)}</button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </div>

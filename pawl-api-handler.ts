@@ -7,7 +7,7 @@
  *   POST /api/pawl/invite         { dogId } -> { url, qrSvg, dogName }, get or create
  *   POST /api/pawl/invite/rotate  { dogId } -> same, with a new token
  *   POST /api/pawl/invite/revoke  { dogId } -> { ok }
- *   GET  /api/pawl/friends        -> { friends }
+ *   GET  /api/pawl/friends        -> { friends, blocked }
  *   POST /api/pawl/friends/remove { friendshipId } -> { ok }
  *   POST /api/pawl/conversation   { otherUserId, draft? } -> 303 to the thread
  *
@@ -24,6 +24,7 @@ import { qrSvg } from "./src/lib/qr";
 import { getOrCreateConversation } from "./src/lib/message-core";
 import {
   bindInvite,
+  blockedFormerFriends,
   clearInviteCookie,
   confirmFriendship,
   INVITE_COOKIE,
@@ -198,7 +199,10 @@ async function handleApi(request: Request, url: URL): Promise<Response> {
 
   if (path === "/api/pawl/friends" && request.method === "GET") {
     if (!user) return unauthenticated();
-    return json({ friends: await friendsForUser(user.id, await isTestUser(user.id)) });
+    return json({
+      friends: await friendsForUser(user.id, await isTestUser(user.id)),
+      blocked: await blockedFormerFriends(user.id),
+    });
   }
 
   if (!POST_PATHS.includes(path)) return json({ ok: false, error: "Not found" }, 404);

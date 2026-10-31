@@ -5,8 +5,13 @@
 //
 //   node scripts/hermetic-test/preview.mjs          http://localhost:3000
 //
-// Verification links print in this terminal (PAWLS_DEV_MAIL_LINKS). Seeded login:
-// lea@preview.example / preview-password, owner of Moka.
+// Verification links print in this terminal (PAWLS_DEV_MAIL_LINKS). Seeded logins,
+// password preview-password: lea@preview.example (owner of Moka) and
+// paul@preview.example (existing unverified account).
+//
+//   PAWLS_PREVIEW_FAKE_RESEND=1 node scripts/hermetic-test/preview.mjs
+// behaves like production mail: the login gate blocks unverified accounts. Nothing
+// is sent: calls to the Resend URL are answered locally and the link is printed.
 import { createRequire, registerHooks } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -19,6 +24,16 @@ for (const key of Object.keys(process.env)) {
 process.env.DATABASE_URL = "postgres://hermetic-sentinel.invalid:1/never";
 process.env.NODE_ENV = "development";
 process.env.PAWLS_DEV_MAIL_LINKS = "1";
+if (process.env.PAWLS_PREVIEW_FAKE_RESEND === "1") {
+  process.env.RESEND_API_KEY = "preview-only-not-a-key";
+  process.env.PUBLIC_SITE_URL = "http://localhost:3000";
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    if (!String(input).startsWith("https://api.resend.com/")) return realFetch(input, init);
+    console.log(`[fake-resend] ${JSON.parse(init.body).text}`);
+    return new Response(JSON.stringify({ id: "preview" }));
+  };
+}
 globalThis.require = createRequire(import.meta.url);
 
 const dbUrl = pathToFileURL(join(repo, "src", "db.ts")).href;
@@ -62,6 +77,10 @@ await q`ALTER TABLE dog_profiles
 const lea = await insertUser("lea@preview.example", {
   verified: true,
   name: "Léa",
+  passwordHash: await hashPassword("preview-password"),
+});
+await insertUser("paul@preview.example", {
+  name: "Paul",
   passwordHash: await hashPassword("preview-password"),
 });
 await q`INSERT INTO dog_profiles (user_id, dog_name, breed, age, size, energy_level, source, is_demo)

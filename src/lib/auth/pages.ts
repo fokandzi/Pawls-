@@ -154,6 +154,19 @@ export async function rateLimitPage(request: Request, retryAfterSeconds: number)
   });
 }
 
+/**
+ * "Send me a new link" for visitors with no session: a login refused because the
+ * address is unverified, or an expired link. With a known address the field is
+ * hidden; the server's answer is the same whether or not an account exists.
+ */
+export function verificationRequestForm(request: Request, email?: string): string {
+  const lang = pageLang(request);
+  const field = email
+    ? `<input type="hidden" name="email" value="${escapeHtml(email)}">`
+    : `<input name="email" type="email" required autocomplete="email" aria-label="${escapeHtml(t("auth.email", lang))}" placeholder="${escapeHtml(t("auth.emailPlaceholder", lang))}" style="${INPUT_STYLE};margin-top:14px">`;
+  return `<form action="/auth/verification-request" method="POST">${field}<button type="submit" style="margin-top:14px;width:100%;border:0;border-radius:999px;background:${BRAND};color:#fff;font:inherit;font-weight:600;padding:13px 20px;cursor:pointer">${escapeHtml(t("auth.verifyRequest.button", lang))}</button></form>`;
+}
+
 export interface NoticePageOptions {
   titleKey: string;
   bodyKey: string;

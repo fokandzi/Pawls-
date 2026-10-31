@@ -31,9 +31,12 @@
  *
  * ADD A PAWL: an active friendship (pawl_friendships) opens messaging exactly
  * like a match does, and closes it the same way when removed. It goes through
- * the same gates, so a block still severs everything.
+ * the same gates, so a block still severs everything. A friend sees the other
+ * owner's name and dog but not their location: that stays match-only. Messaging
+ * keeps working if migration 013 has not run (see pawl-relationship.ts).
  */
 import { sql } from "../db";
+import { activeFriendshipBetween, friendIdsOf } from "./pawl-relationship";
 
 const q = sql();
 
@@ -191,18 +194,6 @@ export async function genuineActiveMatchBetween(a: number, b: number): Promise<b
   return rows.length > 0;
 }
 
-/** A confirmed Add a Pawl friendship between the two users. */
-async function activeFriendshipBetween(a: number, b: number): Promise<boolean> {
-  const rows = await q`
-    SELECT 1 FROM pawl_friendships
-    WHERE user_low_id = LEAST(${a}::int, ${b}::int)
-      AND user_high_id = GREATEST(${a}::int, ${b}::int)
-      AND state = 'active'
-    LIMIT 1
-  `;
-  return rows.length > 0;
-}
-
 /** What entitles two users to talk: a live match or a live friendship. */
 async function relationshipBetween(a: number, b: number): Promise<boolean> {
   return (await genuineActiveMatchBetween(a, b)) || (await activeFriendshipBetween(a, b));
@@ -319,6 +310,7 @@ export async function getOrCreateConversation(sessionUserId: number, sessionUser
 
 /** Conversations visible to the session user, newest activity first. */
 export async function conversationsForUser(sessionUserId: number, sessionUserIsTest: boolean): Promise<ConversationSummary[]> {
+  const friendIds = await friendIdsOf(sessionUserId);
   const rows = await q`
     SELECT
       c.id AS cid,
@@ -335,6 +327,7 @@ export async function conversationsForUser(sessionUserId: number, sessionUserIsT
       lm.body AS last_body,
       lm.sender_user_id AS last_sender,
       lm.created_at AS last_at,
+      gm.matched,
       (SELECT count(*)::int FROM messages m
         WHERE m.conversation_id = c.id AND m.sender_user_id = u.id
           AND m.read_at IS NULL AND m.deleted_at IS NULL AND m.moderation_state = 'visible'
@@ -353,30 +346,24 @@ export async function conversationsForUser(sessionUserId: number, sessionUserIsT
       WHERE user_id = u.id AND is_demo = false AND source = ANY('{"user"}'::text[])
       ORDER BY id ASC LIMIT 1
     ) d ON true
+    LEFT JOIN LATERAL (
+      SELECT true AS matched FROM matches gm
+      JOIN dog_profiles gx1 ON gx1.id = gm.profile_id_1
+      JOIN dog_profiles gx2 ON gx2.id = gm.profile_id_2
+      WHERE gm.state = 'active'
+        AND gx1.is_demo = false AND gx1.source = ANY('{"user"}'::text[])
+        AND gx2.is_demo = false AND gx2.source = ANY('{"user"}'::text[])
+        AND ((gx1.user_id = ${sessionUserId} AND gx2.user_id = u.id)
+          OR (gx1.user_id = u.id AND gx2.user_id = ${sessionUserId}))
+      LIMIT 1
+    ) gm ON true
     WHERE u.is_test = ${sessionUserIsTest}
       AND NOT EXISTS (
         SELECT 1 FROM blocks b
         WHERE (b.blocker_user_id = ${sessionUserId} AND b.blocked_user_id = u.id)
            OR (b.blocker_user_id = u.id AND b.blocked_user_id = ${sessionUserId})
       )
-      AND (
-        EXISTS (
-          SELECT 1 FROM matches gm
-          JOIN dog_profiles gx1 ON gx1.id = gm.profile_id_1
-          JOIN dog_profiles gx2 ON gx2.id = gm.profile_id_2
-          WHERE gm.state = 'active'
-            AND gx1.is_demo = false AND gx1.source = ANY('{"user"}'::text[])
-            AND gx2.is_demo = false AND gx2.source = ANY('{"user"}'::text[])
-            AND ((gx1.user_id = ${sessionUserId} AND gx2.user_id = u.id)
-              OR (gx1.user_id = u.id AND gx2.user_id = ${sessionUserId}))
-        )
-        OR EXISTS (
-          SELECT 1 FROM pawl_friendships pf
-          WHERE pf.user_low_id = LEAST(${sessionUserId}::int, u.id)
-            AND pf.user_high_id = GREATEST(${sessionUserId}::int, u.id)
-            AND pf.state = 'active'
-        )
-      )
+      AND (gm.matched IS NOT NULL OR u.id = ANY(${friendIds}::int[]))
     ORDER BY COALESCE(c.last_message_at, c.created_at) DESC
   `;
   return (rows as any[]).map((r) => ({
@@ -386,8 +373,8 @@ export async function conversationsForUser(sessionUserId: number, sessionUserIsT
     dog_name: r.dog_name ?? null,
     breed: r.breed ?? null,
     photo_url: r.photo_url ?? null,
-    location: r.location ?? null,
-    city: r.city ?? null,
+    location: r.matched ? (r.location ?? null) : null,
+    city: r.matched ? (r.city ?? null) : null,
     owner_name: r.owner_name ?? null,
     last_message: r.last_body ?? null,
     last_message_at: r.last_at ? String(r.last_at) : null,
@@ -426,6 +413,7 @@ export async function conversationView(sessionUserId: number, conversationId: nu
     WHERE u.id = ${otherId}
   `;
   const info = (rows[0] ?? {}) as any;
+  const matched = await genuineActiveMatchBetween(sessionUserId, otherId);
 
   const msgs = await q`
     SELECT id, conversation_id, sender_user_id, sender_profile_id, body, created_at, read_at
@@ -442,8 +430,8 @@ export async function conversationView(sessionUserId: number, conversationId: nu
       dog_name: info.dog_name ?? null,
       breed: info.breed ?? null,
       photo_url: info.photo_url ?? null,
-      location: info.location ?? null,
-      city: info.city ?? null,
+      location: matched ? (info.location ?? null) : null,
+      city: matched ? (info.city ?? null) : null,
       owner_name: info.owner_name ?? null,
       created_at: conv.created_at,
       last_message_at: conv.last_message_at,

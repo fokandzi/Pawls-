@@ -20,6 +20,7 @@ import {
   noticePage,
   rateLimitPage,
   registerFormPage,
+  verificationRequestForm,
 } from "./lib/auth/pages";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "./lib/password-policy";
 import { requireUser } from "./lib/auth/authz";
@@ -114,7 +115,8 @@ export async function handleAuthPost(request: Request): Promise<Response> {
     // the answer never reveals whether the address has an account.
     case "/auth/resend-verification-request":
     case "/api/auth/resend-verification-request": return handleResendVerificationRequest(request);
-    case "/auth/me": return handleMe(request);
+    case "/auth/verification-request": return handleVerificationRequest(request);
+  case "/auth/me": return handleMe(request);
     default: return jsonResponse({ error: "Not found" }, 404);
   }
 }
@@ -558,6 +560,74 @@ async function authenticatedRedirect(
   return redirectResponse((await resumeInvitePath(request, userId)) ?? fallback, [sessionCookie]);
 }
 
+// ---- verification link request (no session) ---------------------------------
+/**
+ * POST /auth/verification-request — the recovery path for someone who cannot get
+ * a session: login refused because the address is unverified, or an expired link.
+ * /api/auth/resend-verification cannot serve them, because it needs a session.
+ *
+ * Anyone may ask, so it reveals nothing: the page is identical for an unknown,
+ * verified or unverified address, and only an unverified, unsuspended account gets
+ * mail. Capped per address (mail-bombing) and per IP. This only issues a link.
+ * Verification still happens when the mailbox owner uses it.
+ *
+ * Same trade-off as password reset: a provider failure answers 503 for a real
+ * account, so an outage can distinguish one. Claiming a send would be a lie.
+ */
+async function handleVerificationRequest(request: Request): Promise<Response> {
+  const csrf = assertSameOrigin(request);
+  if (!csrf.ok) return blockedResponse(request);
+  const email = formValue(await request.formData().catch(() => new FormData()), "email").toLowerCase().slice(0, 320);
+  if (!EMAIL_RE.test(email)) {
+    return errorPage(request, {
+      titleKey: "auth.err.emailInvalidTitle",
+      bodyKey: "auth.err.emailInvalidBody",
+      status: 400,
+      extraHtml: verificationRequestForm(request),
+      links: NAV_HOME_LOGIN,
+    });
+  }
+  const perAddress = await rateLimit("verification-request", email);
+  if (perAddress.limited) return rateLimitPage(request, perAddress.retryAfterSeconds);
+  const perIp = await rateLimit(RESEND_LIMIT_ACTION, clientIp(request));
+  if (perIp.limited) return rateLimitPage(request, perIp.retryAfterSeconds);
+  if (!emailConfigured()) {
+    return noticePage(request, {
+      titleKey: "auth.verifyRequest.noEmailTitle",
+      bodyKey: "auth.verifyRequest.noEmailBody",
+      links: NAV_HOME_LOGIN,
+    });
+  }
+  try {
+    await ensureAuthTables();
+    const rows = await sql()`
+      SELECT id FROM users
+      WHERE lower(email) = lower(${email}) AND email_verified_at IS NULL AND suspended_at IS NULL
+      LIMIT 1
+    ` as any;
+    if (rows[0]) {
+      const outcome = await sendVerificationFor(Number(rows[0].id), email);
+      if (outcome.failed) {
+        return errorPage(request, {
+          titleKey: "auth.err.emailUnavailableTitle",
+          bodyKey: "auth.err.emailUnavailableBody",
+          status: 503,
+          links: NAV_HOME_LOGIN,
+        });
+      }
+    }
+    return noticePage(request, {
+      titleKey: "auth.verifyRequest.sentTitle",
+      bodyKey: "auth.verifyRequest.sentBody",
+      bodyArgs: { email },
+      links: NAV_HOME_LOGIN,
+    });
+  } catch (err) {
+    console.error("[auth] verification request failed", err);
+    return serverErrorResponse(request);
+  }
+}
+
 // ---- login ------------------------------------------------------------------
 async function handleLogin(request: Request): Promise<Response> {
   const csrf = assertSameOrigin(request);
@@ -651,8 +721,8 @@ async function handleLogin(request: Request): Promise<Response> {
         bodyKey: "auth.err.unverifiedLoginBody",
         bodyArgs: { email: user.email },
         status: 403,
+        extraHtml: verificationRequestForm(request, user.email),
         links: [
-          { href: "/verify-email", labelKey: "auth.nav.verify" },
           { href: "/login", labelKey: "auth.nav.login" },
           { href: "/", labelKey: "auth.nav.home" },
         ],
@@ -712,7 +782,8 @@ async function handleVerifyEmail(request: Request): Promise<Response> {
         titleKey: "auth.err.linkInvalidTitle",
         bodyKey: "auth.err.linkInvalidBody",
         status: 404,
-        links: VERIFY_LINKS,
+        extraHtml: verificationRequestForm(request),
+        links: NAV_HOME_LOGIN,
       });
     }
     await sql()`UPDATE users SET email_verified_at = NOW(), updated_at = NOW() WHERE id = ${consumed.userId}`;

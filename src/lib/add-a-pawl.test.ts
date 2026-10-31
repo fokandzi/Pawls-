@@ -123,7 +123,7 @@ describe("new user: scan, register, verify, original invitation, confirm", () =>
     const landing = await scan(host.token);
     expect(landing.status).toBe(200);
     const html = await landing.text();
-    expect(html).toContain("Tu as rencontré Moka !");
+    expect(html).toContain("Vous avez rencontré Moka !");
     expect(html).toContain("Restez en contact pour votre prochaine balade.");
     const inviteCookie = inviteCookieFrom(landing);
     expect(inviteCookie).toContain(host.token);
@@ -152,7 +152,7 @@ describe("new user: scan, register, verify, original invitation, confirm", () =>
     expect(confirmed.headers.get("location")).toBe(`/pawl/${host.token}?added=1&first=1`);
     expect(await friendshipCount(userId, host.id)).toBe(1);
     const success = await (await pawl.handlePawlRequest(get(`/pawl/${host.token}?added=1&first=1`, sessionCookie))).text();
-    expect(success).toContain("Moka est ton premier Pawl !");
+    expect(success).toContain("Moka est votre premier Pawl !");
     expect(success).toContain("Envoyer un message");
     expect(success).toContain("Prévoir une autre balade");
     const [row] = await q`SELECT joined_new_account FROM pawl_friendships WHERE user_low_id = ${Math.min(userId, host.id)} AND user_high_id = ${Math.max(userId, host.id)}`;
@@ -177,7 +177,7 @@ describe("new user: scan, register, verify, original invitation, confirm", () =>
     const host = await inviter();
     const friend = await member({ verified: false });
     const page = await (await scan(host.token, friend.cookie)).text();
-    expect(page).toContain("Vérifie d&#39;abord ton adresse");
+    expect(page).toContain("Vérifiez d&#39;abord votre adresse");
     expect(page).not.toContain(`/pawl/${host.token}/confirm`);
     const res = await confirm(host.token, friend.cookie);
     expect(res.status).toBe(303);
@@ -306,7 +306,7 @@ describe("browser form behaviour", () => {
 describe("refused connections", () => {
   test("self-invite shows its own state and creates nothing", async () => {
     const host = await inviter();
-    expect(await (await scan(host.token, host.cookie)).text()).toContain("ton propre QR code");
+    expect(await (await scan(host.token, host.cookie)).text()).toContain("votre propre QR code");
     await confirm(host.token, host.cookie);
     expect(await q`SELECT 1 FROM pawl_friendships WHERE user_low_id = ${host.id} OR user_high_id = ${host.id}`).toHaveLength(0);
   });
@@ -432,7 +432,7 @@ describe("duplicates and concurrency", () => {
     const again = await confirm(host.token, friend.cookie);
     expect(again.headers.get("location")).toBe(`/pawl/${host.token}`);
     expect(await friendshipCount(friend.id, host.id)).toBe(1);
-    expect(await (await scan(host.token, friend.cookie)).text()).toContain("déjà ami avec Moka");
+    expect(await (await scan(host.token, friend.cookie)).text()).toContain("déjà connecté à Moka");
   });
 
   test("ten concurrent confirmations create one friendship", async () => {
@@ -502,6 +502,7 @@ describe("public invitation data", () => {
       expect(html).not.toContain(secret);
     }
     expect(res.headers.get("referrer-policy")).toBe("same-origin");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
     expect(res.headers.get("cache-control")).toContain("no-store");
     expect(html).toContain('name="robots" content="noindex"');
   });
@@ -592,7 +593,7 @@ describe("friendship and messaging", () => {
     expect(blocked.status).toBe(200);
     expect((await send(host.cookie, id, "encore moi")).status).toBe(404);
     expect((await send(friend.cookie, id, "non")).status).toBe(404);
-    expect((await start(host.cookie, friend.id)).status).toBe(403);
+    expect((await start(host.cookie, friend.id)).status).toBe(404);
     expect(await friendsOf(host.cookie)).toHaveLength(0);
   });
 
@@ -625,6 +626,328 @@ describe("friendship and messaging", () => {
     await remove(friend.cookie, row.friendship_id);
     await confirm(host.token, friend.cookie);
     expect(await friendshipCount(friend.id, host.id)).toBe(1);
+  });
+});
+
+describe("block, unblock and removal", () => {
+  async function pair() {
+    const host = await inviter();
+    const friend = await member();
+    await confirm(host.token, friend.cookie);
+    const opened = await pawl.handlePawlRequest(form("/api/pawl/conversation", { otherUserId: String(host.id) }, friend.cookie));
+    const conversationId = Number(opened.headers.get("location")!.match(/conversations\/(\d+)/)![1]);
+    return { host, friend, conversationId };
+  }
+  const safetyPost = (path: string, userId: number, cookie: string) =>
+    safety.handleSafetyApi(jsonPost(path, { userId }, cookie));
+  const send = (cookie: string, id: number) =>
+    matchApi.handleMatchApi(jsonPost(`/api/match/conversations/${id}/messages`, { body: "coucou" }, cookie));
+  const view = (cookie: string, id: number) => matchApi.handleMatchApi(get(`/api/match/conversations/${id}`, cookie));
+  const open = (cookie: string, otherUserId: number) =>
+    pawl.handlePawlRequest(form("/api/pawl/conversation", { otherUserId: String(otherUserId) }, cookie));
+  const friendsOf = async (cookie: string) => (await (await pawl.handlePawlRequest(get("/api/pawl/friends", cookie))).json());
+  const rotated = async (host: { dogId: number; cookie: string }) => {
+    const res = await pawl.handlePawlRequest(jsonPost("/api/pawl/invite/rotate", { dogId: host.dogId }, host.cookie));
+    return String((await res.json()).url).split("/pawl/")[1];
+  };
+
+  test("a block ends contact at once, in both directions, on every surface", async () => {
+    const { host, friend, conversationId } = await pair();
+    await safetyPost("/api/safety/block", friend.id, host.cookie);
+    expect(await friendshipCount(friend.id, host.id)).toBe(0);
+    for (const cookie of [host.cookie, friend.cookie]) {
+      expect((await send(cookie, conversationId)).status).toBe(404);
+      expect((await view(cookie, conversationId)).status).toBe(404);
+      expect((await friendsOf(cookie)).friends).toHaveLength(0);
+      const list = await (await matchApi.handleMatchApi(get("/api/match/conversations", cookie))).json();
+      expect(list.conversations).toHaveLength(0);
+    }
+    expect((await open(friend.cookie, host.id)).status).toBe(404);
+  });
+
+  test("unblocking restores neither the friendship nor messaging", async () => {
+    const { host, friend, conversationId } = await pair();
+    await safetyPost("/api/safety/block", friend.id, host.cookie);
+    expect((await safetyPost("/api/safety/unblock", friend.id, host.cookie)).status).toBe(200);
+    expect(await friendshipCount(friend.id, host.id)).toBe(0);
+    expect((await friendsOf(friend.cookie)).friends).toHaveLength(0);
+    expect((await send(friend.cookie, conversationId)).status).toBe(404);
+    expect((await send(host.cookie, conversationId)).status).toBe(404);
+    expect((await open(host.cookie, friend.id)).status).toBe(404);
+  });
+
+  test("after unblocking, the blocked person cannot use the blocker's old QR; a new one needs a fresh confirmation", async () => {
+    const { host, friend } = await pair();
+    await safetyPost("/api/safety/block", friend.id, host.cookie);
+    await safetyPost("/api/safety/unblock", friend.id, host.cookie);
+    expect((await scan(host.token, friend.cookie)).status).toBe(404);
+    await confirm(host.token, friend.cookie);
+    expect(await friendshipCount(friend.id, host.id)).toBe(0);
+    const fresh = await rotated(host);
+    expect(await (await scan(fresh, friend.cookie)).text()).toContain("Ajouter un Pawl");
+    expect(await friendshipCount(friend.id, host.id)).toBe(0);
+    await confirm(fresh, friend.cookie);
+    expect(await friendshipCount(friend.id, host.id)).toBe(1);
+  });
+
+  test("the blocker may reconnect themselves, explicitly, after unblocking", async () => {
+    const { host, friend } = await pair();
+    await safetyPost("/api/safety/block", host.id, friend.cookie);
+    await safetyPost("/api/safety/unblock", host.id, friend.cookie);
+    expect(await friendshipCount(friend.id, host.id)).toBe(0);
+    await confirm(host.token, friend.cookie);
+    expect(await friendshipCount(friend.id, host.id)).toBe(1);
+  });
+
+  test("a moderator block ends the friendship and survives its removal", async () => {
+    const { host, friend } = await pair();
+    const safetyCore = await import("./safety-core");
+    const admin = await insertUser(email("admin"), { verified: true });
+    const report = await safetyCore.createReport(friend.id, false, { targetType: "user", targetId: host.id, category: "harassment", details: "" });
+    expect((await safetyCore.adminActOnReport(admin, report.reportId!, "block_user", null)).ok).toBe(true);
+    expect(await friendshipCount(friend.id, host.id)).toBe(0);
+    await q`DELETE FROM blocks WHERE blocker_user_id = ${friend.id}`;
+    expect(await friendshipCount(friend.id, host.id)).toBe(0);
+  });
+
+  test("a confirmation that slipped past a block is swept before unblocking", async () => {
+    const { host, friend } = await pair();
+    await q`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${host.id}, ${friend.id})`;
+    expect(await friendshipCount(friend.id, host.id)).toBe(1);
+    await safetyPost("/api/safety/unblock", friend.id, host.cookie);
+    expect(await friendshipCount(friend.id, host.id)).toBe(0);
+  });
+
+  test("an active match keeps its own messaging after a friendship is removed", async () => {
+    const { host, friend, conversationId } = await pair();
+    const dog = await dogFor(friend.id, "Matched");
+    await matchCore.recordSwipe(friend.id, false, host.dogId, "like");
+    await matchCore.recordSwipe(host.id, false, dog, "like");
+    const { friends: [row] } = await friendsOf(host.cookie);
+    await pawl.handlePawlRequest(jsonPost("/api/pawl/friends/remove", { friendshipId: row.friendship_id }, host.cookie));
+    expect((await send(friend.cookie, conversationId)).status).toBe(200);
+  });
+
+  test("/friends lists a blocked former friend so the block can be undone, for the blocker only", async () => {
+    const { host, friend } = await pair();
+    await safetyPost("/api/safety/block", friend.id, host.cookie);
+    expect((await friendsOf(host.cookie)).blocked.map((b: any) => b.other_user_id)).toEqual([friend.id]);
+    expect((await friendsOf(friend.cookie)).blocked).toHaveLength(0);
+  });
+
+  test("a friend gets no location; a match still does", async () => {
+    const { host, friend, conversationId } = await pair();
+    const asFriend = await (await view(friend.cookie, conversationId)).json();
+    expect(asFriend.conversation.dog_name).toBeTruthy();
+    expect(asFriend.conversation.location).toBe(null);
+    expect(asFriend.conversation.city).toBe(null);
+    const list = await (await matchApi.handleMatchApi(get("/api/match/conversations", friend.cookie))).json();
+    expect(JSON.stringify(list)).not.toContain("Secrète");
+    expect(list.conversations[0].city).toBe(null);
+    const dog = await dogFor(friend.id, "Matched");
+    await matchCore.recordSwipe(friend.id, false, host.dogId, "like");
+    await matchCore.recordSwipe(host.id, false, dog, "like");
+    const asMatch = await (await view(friend.cookie, conversationId)).json();
+    expect(asMatch.conversation.city).toBe("Paris");
+  });
+});
+
+describe("existing unverified accounts", () => {
+  /** Real mailer code path, with only the Resend HTTP call answered locally. */
+  async function withMail<T>(run: (inbox: string[]) => Promise<T>): Promise<T> {
+    const inbox: string[] = [];
+    const realFetch = globalThis.fetch;
+    process.env.RESEND_API_KEY = "hermetic-not-a-key";
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      inbox.push(String(JSON.parse(String(init.body)).text));
+      return new Response(JSON.stringify({ id: "hermetic" }));
+    }) as any;
+    try {
+      return await run(inbox);
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.RESEND_API_KEY;
+    }
+  }
+  const tokenIn = (mail: string) => decodeURIComponent(mail.match(/verify-email\?token=([^\s]+)/)![1]);
+  async function legacyUser() {
+    const address = email("legacy");
+    const id = await insertUser(address, { passwordHash: await hash.hashPassword("correct-horse-battery") });
+    return { id, address };
+  }
+  const login = (address: string, cookie = "") =>
+    auth.handleAuthPost(form("/auth/login", { email: address, password: "correct-horse-battery" }, cookie));
+  const request = (address: string) => auth.handleAuthPost(form("/auth/verification-request", { email: address }));
+  const verifiedAt = async (id: number) => (await q`SELECT email_verified_at FROM users WHERE id = ${id}`)[0].email_verified_at;
+
+  test("login is refused with no session, and the page offers a new link", async () => {
+    await withMail(async () => {
+      const user = await legacyUser();
+      const res = await login(user.address);
+      expect(res.status).toBe(403);
+      expect(res.headers.getSetCookie()).toHaveLength(0);
+      const html = await res.text();
+      expect(html).toContain('action="/auth/verification-request"');
+      expect(html).toContain(user.address);
+      expect(await verifiedAt(user.id)).toBe(null);
+    });
+  });
+
+  test("locked out, request a link, verify, signed in: verification is the only thing that changes the account", async () => {
+    await withMail(async (inbox) => {
+      const user = await legacyUser();
+      await login(user.address);
+      expect((await request(user.address)).status).toBe(200);
+      expect(inbox).toHaveLength(1);
+      expect(await verifiedAt(user.id)).toBe(null);
+      expect((await login(user.address)).status).toBe(403);
+      const res = await auth.handleAuthPost(form("/auth/verify-email", { token: tokenIn(inbox[0]) }));
+      expect(res.status).toBe(302);
+      expect(await verifiedAt(user.id)).toBeTruthy();
+      expect((await login(user.address)).status).toBe(302);
+    });
+  });
+
+  test("an expired link offers recovery and a new link works", async () => {
+    await withMail(async (inbox) => {
+      const user = await legacyUser();
+      const raw = await tokens.issueEmailToken(user.id, "verify");
+      await q`UPDATE email_tokens SET expires_at = NOW() - interval '1 minute' WHERE user_id = ${user.id}`;
+      const res = await auth.handleAuthPost(form("/auth/verify-email", { token: raw }));
+      expect(res.status).toBe(404);
+      expect(await res.text()).toContain('action="/auth/verification-request"');
+      expect(await verifiedAt(user.id)).toBe(null);
+      await request(user.address);
+      await auth.handleAuthPost(form("/auth/verify-email", { token: tokenIn(inbox[0]) }));
+      expect(await verifiedAt(user.id)).toBeTruthy();
+    });
+  });
+
+  test("the answer is identical for unknown, verified and unverified addresses, and only one gets mail", async () => {
+    await withMail(async (inbox) => {
+      const unverified = (await legacyUser()).address;
+      const verified = email("verified");
+      await insertUser(verified, { verified: true });
+      const suspended = email("suspended");
+      await insertUser(suspended);
+      await q`UPDATE users SET suspended_at = NOW() WHERE email = ${suspended}`;
+      const unknown = email("unknown");
+      const pages: string[] = [];
+      for (const address of [unverified, verified, suspended, unknown]) {
+        const res = await request(address);
+        expect(res.status).toBe(200);
+        pages.push((await res.text()).replaceAll(address, "ADDRESS"));
+      }
+      expect(new Set(pages).size).toBe(1);
+      expect(inbox).toHaveLength(1);
+    });
+  });
+
+  test("requests are capped per address, and need a same-site origin", async () => {
+    await withMail(async (inbox) => {
+      const user = await legacyUser();
+      const statuses: number[] = [];
+      for (let i = 0; i < 4; i++) statuses.push((await request(user.address)).status);
+      expect(statuses).toEqual([200, 200, 200, 429]);
+      expect(inbox).toHaveLength(3);
+      const body = new FormData();
+      body.set("email", user.address);
+      const crossSite = await auth.handleAuthPost(
+        new Request(`${SITE}/auth/verification-request`, { method: "POST", headers: { Origin: "https://evil.example" }, body }),
+      );
+      expect(crossSite.status).toBe(403);
+    });
+  });
+
+  test("without mail delivery the page says nothing was sent, and login stays allowed as inherited", async () => {
+    const user = await legacyUser();
+    const res = await request(user.address);
+    expect(await res.text()).toContain("Aucun e-mail envoyé");
+    expect((await login(user.address)).status).toBe(302);
+    expect(await verifiedAt(user.id)).toBe(null);
+  });
+
+  test("a blocked login keeps the invitation through a new link on another device", async () => {
+    await withMail(async (inbox) => {
+      const host = await inviter();
+      const user = await legacyUser();
+      const inviteCookie = inviteCookieFrom(await scan(host.token));
+      expect((await login(user.address, inviteCookie)).status).toBe(403);
+      await request(user.address);
+      const res = await auth.handleAuthPost(form("/auth/verify-email", { token: tokenIn(inbox[0]) }));
+      expect(res.headers.get("location")).toBe(`/pawl/${host.token}`);
+    });
+  });
+});
+
+describe("before migration 013 is applied", () => {
+  const TABLES = ["pawl_pending_invites", "pawl_friendships", "pawl_invites"];
+  async function withoutFeatureTables(run: () => Promise<void>) {
+    const logged: unknown[][] = [];
+    const realError = console.error;
+    console.error = (...args: unknown[]) => void logged.push(args);
+    for (const t of TABLES) await q.query(`ALTER TABLE ${t} RENAME TO hidden_${t}`);
+    try {
+      await run();
+      expect(logged.filter((args) => String(args[0]).includes("[pawl]"))).toHaveLength(0);
+    } finally {
+      console.error = realError;
+      for (const t of TABLES) await q.query(`ALTER TABLE hidden_${t} RENAME TO ${t}`);
+    }
+  }
+
+  test("matches, messaging, block and login all keep working", async () => {
+    const a = await member();
+    const b = await member();
+    const dogA = await dogFor(a.id, "A");
+    const dogB = await dogFor(b.id, "B");
+    await matchCore.recordSwipe(a.id, false, dogB, "like");
+    await matchCore.recordSwipe(b.id, false, dogA, "like");
+    const address = email("premigration");
+    await insertUser(address, { verified: true, passwordHash: await hash.hashPassword("correct-horse-battery") });
+    await withoutFeatureTables(async () => {
+      const started = await matchApi.handleMatchApi(jsonPost("/api/match/conversations/start", { otherUserId: b.id }, a.cookie));
+      expect(started.status).toBe(200);
+      const { conversationId } = await started.json();
+      const sent = await matchApi.handleMatchApi(jsonPost(`/api/match/conversations/${conversationId}/messages`, { body: "ok" }, a.cookie));
+      expect(sent.status).toBe(200);
+      const list = await matchApi.handleMatchApi(get("/api/match/conversations", b.cookie));
+      expect(list.status).toBe(200);
+      expect((await list.json()).conversations).toHaveLength(1);
+      expect((await matchApi.handleMatchApi(get(`/api/match/conversations/${conversationId}`, b.cookie))).status).toBe(200);
+      const login = await auth.handleAuthPost(form("/auth/login", { email: address, password: "correct-horse-battery" }, `${COOKIE}=${"A".repeat(32)}`));
+      expect(login.headers.get("location")).toBe("/match");
+      const reg = await auth.handleRegisterPost(form("/register", registerFields(email("prereg")), `${COOKIE}=${"A".repeat(32)}`));
+      expect(reg.status).toBe(200);
+      // No match to short-circuit on: the friendship lookup itself must degrade.
+      const stranger = await member();
+      const refused = await matchApi.handleMatchApi(jsonPost("/api/match/conversations/start", { otherUserId: stranger.id }, a.cookie));
+      expect(refused.status).toBe(404);
+      expect((await safety.handleSafetyApi(jsonPost("/api/safety/block", { userId: b.id }, a.cookie))).status).toBe(200);
+      expect((await safety.handleSafetyApi(jsonPost("/api/safety/unblock", { userId: b.id }, a.cookie))).status).toBe(200);
+    });
+  });
+
+  test("the feature itself answers a controlled 503", async () => {
+    const owner = await member();
+    const dog = await dogFor(owner.id);
+    const realError = console.error;
+    console.error = () => {};
+    for (const t of TABLES) await q.query(`ALTER TABLE ${t} RENAME TO hidden_${t}`);
+    try {
+      expect((await pawl.handlePawlRequest(jsonPost("/api/pawl/invite", { dogId: dog }, owner.cookie))).status).toBe(503);
+      expect((await pawl.handlePawlRequest(get(`/pawl/${"A".repeat(32)}`))).status).toBe(503);
+    } finally {
+      console.error = realError;
+      for (const t of TABLES) await q.query(`ALTER TABLE hidden_${t} RENAME TO ${t}`);
+    }
+  });
+
+  test("a database error other than a missing table still surfaces", async () => {
+    const { isMissingTable } = await import("./pawl-relationship");
+    expect(isMissingTable({ code: "42P01" })).toBe(true);
+    expect(isMissingTable({ code: "57P01" })).toBe(false);
+    expect(isMissingTable(new Error("relation does not exist"))).toBe(false);
   });
 });
 
