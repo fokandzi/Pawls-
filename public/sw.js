@@ -15,6 +15,10 @@ const PRECACHE_URLS = ['/'];
 // (never serve a stale chunk against fresh HTML).
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+  // Private, per-user responses are never cached: leave them to the browser, so
+  // no-store holds and nothing survives a logout on a shared device. Invitation
+  // pages also carry a token in their URL.
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/pawl/')) return;
   // HTML pages: network-first so users always get the latest build
   if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html')) {
     event.respondWith(networkFirst(event.request));

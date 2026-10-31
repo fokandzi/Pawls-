@@ -163,11 +163,17 @@ export async function rotateInvite(userId: number, dogId: number): Promise<Invit
   const dog = await ownedShareableDog(userId, dogId);
   if ("error" in dog) return dog.error;
   const token = newToken();
-  await q.transaction((tx) => [
-    tx`UPDATE pawl_invites SET revoked_at = NOW()
-       WHERE dog_id = ${dogId} AND owner_user_id = ${userId} AND revoked_at IS NULL`,
-    tx`INSERT INTO pawl_invites (token, dog_id, owner_user_id) VALUES (${token}, ${dogId}, ${userId})`,
-  ]);
+  try {
+    await q.transaction((tx) => [
+      tx`UPDATE pawl_invites SET revoked_at = NOW()
+         WHERE dog_id = ${dogId} AND owner_user_id = ${userId} AND revoked_at IS NULL`,
+      tx`INSERT INTO pawl_invites (token, dog_id, owner_user_id) VALUES (${token}, ${dogId}, ${userId})`,
+    ]);
+  } catch (err) {
+    // A concurrent rotate won the live slot: the old code is dead either way.
+    if ((err as { code?: unknown } | null)?.code === "23505") return getOrCreateInvite(userId, dogId);
+    throw err;
+  }
   writeAudit(userId, "pawl_invite_rotated", { dog_id: dogId });
   return { ok: true, token, dogName: dog.dogName };
 }
@@ -356,6 +362,7 @@ export async function blockedFormerFriends(userId: number): Promise<{ other_user
     LEFT JOIN LATERAL (
       SELECT dog_name FROM dog_profiles
       WHERE user_id = u.id AND is_demo = false AND source = ANY('{"user"}'::text[])
+        AND profile_visibility = 'public'
       ORDER BY id ASC LIMIT 1
     ) d ON true
     WHERE b.blocker_user_id = ${userId}

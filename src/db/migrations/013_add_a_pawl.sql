@@ -6,10 +6,12 @@
 --
 -- pawl_invites
 --   One live invitation per dog (partial unique index), shared many times.
---   `token` is stored as-is, unlike email_tokens: it is 192 random bits, but it
---   is not a credential. The owner shows it to strangers on purpose and must be
---   able to re-display the same QR, and holding it grants nothing beyond the
---   public dog card plus the right to ask for an explicit confirmation.
+--   `token` is stored as-is, unlike email_tokens, because the owner must be able
+--   to re-display the same QR and shows it to strangers on purpose. It is still a
+--   bearer value: any verified account holding it can become that owner's friend,
+--   which opens messaging and shows the owner's name, with no further approval
+--   from the owner. It signs nobody in. Rotate or revoke to end a leaked token.
+--   Hashing it would need a server secret; see the handoff, owner decision.
 --   Revoke = set revoked_at. Rotate = revoke + insert a new row.
 --
 -- pawl_friendships

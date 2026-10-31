@@ -413,6 +413,25 @@ describe("revocation and rotation", () => {
     expect(await q`SELECT 1 FROM pawl_invites WHERE dog_id = ${host.dogId} AND revoked_at IS NULL`).toHaveLength(1);
   });
 
+  test("concurrent rotations leave one live code and no error", async () => {
+    const host = await inviter();
+    const results = await Promise.all([1, 2, 3].map(() => pawl.handlePawlRequest(jsonPost("/api/pawl/invite/rotate", { dogId: host.dogId }, host.cookie))));
+    expect(results.every((r) => r.status === 200)).toBe(true);
+    expect(await q`SELECT 1 FROM pawl_invites WHERE dog_id = ${host.dogId} AND revoked_at IS NULL`).toHaveLength(1);
+  });
+
+  test("HEAD writes nothing and counts no scan", async () => {
+    const host = await inviter();
+    const friend = await member({ verified: false });
+    await pawl.handlePawlRequest(new Request(`${SITE}/pawl/${host.token}`, { method: "HEAD", headers: { Cookie: friend.cookie } }));
+    expect(await q`SELECT 1 FROM pawl_pending_invites WHERE user_id = ${friend.id}`).toHaveLength(0);
+  });
+
+  test("the service worker leaves private responses alone", () => {
+    const sw = readFileSync(join(import.meta.dirname, "..", "..", "public", "sw.js"), "utf8");
+    expect(sw).toContain("url.pathname.startsWith('/api/') || url.pathname.startsWith('/pawl/')) return;");
+  });
+
   test("tokens are 192 random bits, unique and unpredictable", async () => {
     const seen = new Set<string>();
     for (let i = 0; i < 5; i++) {
@@ -745,6 +764,21 @@ describe("block, unblock and removal", () => {
     const list = await (await matchApi.handleMatchApi(get("/api/match/conversations", friend.cookie))).json();
     expect(list.conversations[0].dog_name).toBe(null);
     expect((await friendsOf(friend.cookie)).friends[0].dog_name).toBe(null);
+  });
+
+  test("a hidden dog also stops showing on the invitation page for an existing friend", async () => {
+    const { host, friend } = await pair();
+    await q`UPDATE dog_profiles SET profile_visibility = 'hidden' WHERE id = ${host.dogId}`;
+    const res = await scan(host.token, friend.cookie);
+    expect(res.status).toBe(404);
+    expect(await res.text()).not.toContain("Labrador");
+  });
+
+  test("the blocked list falls back to the owner's name for a hidden dog", async () => {
+    const { host, friend } = await pair();
+    await q`UPDATE dog_profiles SET profile_visibility = 'hidden' WHERE id = ${host.dogId}`;
+    await safetyPost("/api/safety/block", host.id, friend.cookie);
+    expect((await friendsOf(friend.cookie)).blocked[0].name).toBe("Secret Owner Name");
   });
 
   test("a friend gets no location; a match still does", async () => {

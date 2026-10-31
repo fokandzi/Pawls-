@@ -126,7 +126,8 @@ async function handleInvitePage(request: Request, url: URL, token: string): Prom
   if (invite.revoked) return show({ kind: "revoked" }, 410);
 
   const added = url.searchParams.get("added") === "1";
-  if (!added) await trackPawl("pawl_scan", viewer ? "signed_in" : "anonymous");
+  const isGet = request.method === "GET";
+  if (!added && isGet) await trackPawl("pawl_scan", viewer ? "signed_in" : "anonymous");
 
   if (!viewer) {
     if (!invite.shareable) return show({ kind: "unavailable" }, 404);
@@ -139,6 +140,8 @@ async function handleInvitePage(request: Request, url: URL, token: string): Prom
   if (state === "unavailable") return show({ kind: "unavailable" }, 404);
   if (state === "self") return show({ kind: "self" });
   if (state === "already") {
+    // A dog hidden since (or a suspended owner) stops showing here too.
+    if (!invite.shareable) return show({ kind: "unavailable" }, 404);
     return show({
       kind: "connected",
       dog: publicInvite(invite),
@@ -150,7 +153,7 @@ async function handleInvitePage(request: Request, url: URL, token: string): Prom
   if (!viewer.emailVerified) {
     // Keep the invitation with the account: the verification link may be opened
     // somewhere this browser's cookie does not exist.
-    await bindInvite(viewer.id, invite.id, false);
+    if (isGet) await bindInvite(viewer.id, invite.id, false);
     return show({ kind: "verify", dog: publicInvite(invite), email: viewer.email });
   }
   return show({ kind: "ready", dog: publicInvite(invite) });
