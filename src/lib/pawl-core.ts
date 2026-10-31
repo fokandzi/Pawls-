@@ -316,6 +316,7 @@ export async function friendsForUser(userId: number, userIsTest: boolean): Promi
     LEFT JOIN LATERAL (
       SELECT id, dog_name, breed, photo_url FROM dog_profiles
       WHERE user_id = u.id AND is_demo = false AND source = ANY('{"user"}'::text[])
+        AND profile_visibility = 'public'
       ORDER BY id ASC LIMIT 1
     ) d ON true
     WHERE (f.user_low_id = ${userId} OR f.user_high_id = ${userId})
