@@ -36,6 +36,11 @@ function LoginPage() {
               {t("auth.login.heading", L)}
             </h1>
             <p className="mt-3 text-base text-gray-600">{t("auth.login.sub", L)}</p>
+            {search?.pawl ? (
+              <p className="mt-4 rounded-xl bg-[var(--pawls-cream-100)] px-4 py-3 text-sm font-medium text-[var(--pawls-ink-700)]">
+                {t("pawl.invitationKept", L)}
+              </p>
+            ) : null}
             {reset && (
               <p className="mt-4 rounded-xl bg-green-50 px-4 py-3 text-sm font-medium text-green-700">
                 {t("auth.login.resetDone", L)}

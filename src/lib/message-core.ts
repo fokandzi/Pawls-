@@ -28,6 +28,10 @@
  * users are excluded exactly like match-core (is_demo=false, source='user').
  * A conversation can only be created on top of a genuine active match
  * between two REAL dogs — so demo entities can never participate.
+ *
+ * ADD A PAWL: an active friendship (pawl_friendships) opens messaging exactly
+ * like a match does, and closes it the same way when removed. It goes through
+ * the same gates, so a block still severs everything.
  */
 import { sql } from "../db";
 
@@ -187,6 +191,23 @@ export async function genuineActiveMatchBetween(a: number, b: number): Promise<b
   return rows.length > 0;
 }
 
+/** A confirmed Add a Pawl friendship between the two users. */
+async function activeFriendshipBetween(a: number, b: number): Promise<boolean> {
+  const rows = await q`
+    SELECT 1 FROM pawl_friendships
+    WHERE user_low_id = LEAST(${a}::int, ${b}::int)
+      AND user_high_id = GREATEST(${a}::int, ${b}::int)
+      AND state = 'active'
+    LIMIT 1
+  `;
+  return rows.length > 0;
+}
+
+/** What entitles two users to talk: a live match or a live friendship. */
+async function relationshipBetween(a: number, b: number): Promise<boolean> {
+  return (await genuineActiveMatchBetween(a, b)) || (await activeFriendshipBetween(a, b));
+}
+
 /**
  * Cheap "can this user even see this conversation?" check, exported for callers
  * that must charge a quota BEFORE doing work (batch F1, message-send): a request
@@ -201,7 +222,7 @@ export async function isConversationParticipant(conversationId: number, userId: 
 /**
  * THE single conversation-access gate. Every message entry point (start, list,
  * view, send, mark-read) goes through this: membership in
- * conversation_participants AND no block row AND a live genuine match.
+ * conversation_participants AND no block row AND a live match or friendship.
  * Returns null for ANY denial → callers respond 404 (uniform, no existence
  * leak). Safety extends by adding block rows or flipping match state.
  */
@@ -211,7 +232,7 @@ async function conversationAccess(conversationId: number, userId: number): Promi
   const otherId = await otherParticipant(conversationId, userId);
   if (otherId === null) return null;
   if (await blockedBetween(userId, otherId)) return null;
-  if (!(await genuineActiveMatchBetween(userId, otherId))) return null;
+  if (!(await relationshipBetween(userId, otherId))) return null;
   return { conv, otherId };
 }
 
@@ -220,8 +241,8 @@ async function conversationAccess(conversationId: number, userId: number): Promi
 /**
  * Get-or-create the 1:1 conversation between the session user and otherUserId.
  * Creation is ONLY possible on top of a genuine active match between two REAL
- * dogs (is_demo=false, source='user'), same is_test parity, both users
- * email-verified, and no block row. Every denial returns 404 "no match" —
+ * dogs (is_demo=false, source='user') or a confirmed friendship, same is_test
+ * parity, both users email-verified, and no block row. Every denial returns 404 "no match" —
  * uniform, so outsiders cannot distinguish "user doesn't exist" from
  * "user exists but we're not matched".
  */
@@ -243,8 +264,8 @@ export async function getOrCreateConversation(sessionUserId: number, sessionUser
   if (!!other.is_test !== sessionUserIsTest) return { ok: false, status: 404, error: "no match" };
   if (!other.email_verified_at) return { ok: false, status: 404, error: "no match" };
 
-  // A genuine active match between two REAL dogs must exist.
-  if (!(await genuineActiveMatchBetween(sessionUserId, otherId))) {
+  // A genuine active match between two REAL dogs, or a friendship, must exist.
+  if (!(await relationshipBetween(sessionUserId, otherId))) {
     return { ok: false, status: 404, error: "no match" };
   }
 
@@ -338,15 +359,23 @@ export async function conversationsForUser(sessionUserId: number, sessionUserIsT
         WHERE (b.blocker_user_id = ${sessionUserId} AND b.blocked_user_id = u.id)
            OR (b.blocker_user_id = u.id AND b.blocked_user_id = ${sessionUserId})
       )
-      AND EXISTS (
-        SELECT 1 FROM matches gm
-        JOIN dog_profiles gx1 ON gx1.id = gm.profile_id_1
-        JOIN dog_profiles gx2 ON gx2.id = gm.profile_id_2
-        WHERE gm.state = 'active'
-          AND gx1.is_demo = false AND gx1.source = ANY('{"user"}'::text[])
-          AND gx2.is_demo = false AND gx2.source = ANY('{"user"}'::text[])
-          AND ((gx1.user_id = ${sessionUserId} AND gx2.user_id = u.id)
-            OR (gx1.user_id = u.id AND gx2.user_id = ${sessionUserId}))
+      AND (
+        EXISTS (
+          SELECT 1 FROM matches gm
+          JOIN dog_profiles gx1 ON gx1.id = gm.profile_id_1
+          JOIN dog_profiles gx2 ON gx2.id = gm.profile_id_2
+          WHERE gm.state = 'active'
+            AND gx1.is_demo = false AND gx1.source = ANY('{"user"}'::text[])
+            AND gx2.is_demo = false AND gx2.source = ANY('{"user"}'::text[])
+            AND ((gx1.user_id = ${sessionUserId} AND gx2.user_id = u.id)
+              OR (gx1.user_id = u.id AND gx2.user_id = ${sessionUserId}))
+        )
+        OR EXISTS (
+          SELECT 1 FROM pawl_friendships pf
+          WHERE pf.user_low_id = LEAST(${sessionUserId}::int, u.id)
+            AND pf.user_high_id = GREATEST(${sessionUserId}::int, u.id)
+            AND pf.state = 'active'
+        )
       )
     ORDER BY COALESCE(c.last_message_at, c.created_at) DESC
   `;

@@ -87,7 +87,7 @@ interface PageShellOptions {
   headers?: Record<string, string>;
 }
 
-function pageShell({ lang, title, inner, status = 200, headers = {} }: PageShellOptions): Response {
+export function pageShell({ lang, title, inner, status = 200, headers = {} }: PageShellOptions): Response {
   const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(title)} — Pawls</title></head>
 <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:${INK};margin:0;padding:24px;display:flex;align-items:flex-start;justify-content:center;min-height:100vh;box-sizing:border-box">
 <div style="width:100%;max-width:520px;margin-top:32px">

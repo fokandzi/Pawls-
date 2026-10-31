@@ -41,6 +41,7 @@ const DEFAULT_SUITES = [
   "src/lib/match-ui.test.ts",
   "src/lib/seo-titles.test.ts",
   "src/lib/server-fn-auth.test.ts",
+  "src/lib/add-a-pawl.test.ts",
 ];
 
 const SENSITIVE = /DATABASE|^PG|NEON|STRIPE|RESEND|UPLOADTHING|REVENUECAT|POSTHOG|VERCEL|MAIL_FROM|ATTRIBUTION/i;

@@ -17,6 +17,7 @@ import { handleAuthPost } from "./src/auth-handler.ts";
 import { handleMatchCreatePost } from "./dog-profile-handler.ts";
 import { handleMatchApi } from "./match-api-handler.ts";
 import { handleSafetyApi } from "./safety-api-handler.ts";
+import { handlePawlRequest, isPawlPath } from "./pawl-api-handler.ts";
 import { handleProvidersApi } from "./provider-api-handler.ts";
 import { handleBookingApi } from "./booking-api-handler.ts";
 import { handleWaitlistPost } from "./waitlist-handler.ts";
@@ -185,6 +186,22 @@ export default async function vercelHandler(
       matchRes.headers.forEach((value, key) => res.setHeader(key, value));
       if (matchRes.body) {
         const reader = matchRes.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          res.write(value);
+        }
+      }
+      res.end();
+      return;
+    }
+    // Add a Pawl: invitation pages and API — handled pre-SSR.
+    if (isPawlPath(new URL(request.url).pathname)) {
+      const pawlRes = await handlePawlRequest(request);
+      res.statusCode = pawlRes.status;
+      pawlRes.headers.forEach((value, key) => res.setHeader(key, value));
+      if (pawlRes.body) {
+        const reader = pawlRes.body.getReader();
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;

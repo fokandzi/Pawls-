@@ -18,6 +18,7 @@ import { handleAuthPost } from "./src/auth-handler.ts";
 import { handleMatchCreatePost } from "./dog-profile-handler.ts";
 import { handleMatchApi } from "./match-api-handler.ts";
 import { handleSafetyApi } from "./safety-api-handler.ts";
+import { handlePawlRequest, isPawlPath } from "./pawl-api-handler.ts";
 import { handleProvidersApi } from "./provider-api-handler.ts";
 import { handleBookingApi } from "./booking-api-handler.ts";
 import { handleWaitlistPost } from "./waitlist-handler.ts";
@@ -109,6 +110,10 @@ for (let attempt = 1; ; attempt++) {
         // JSON endpoints never fall through to the SSR HTML handler.
         if (pathname.startsWith("/api/match/")) {
           return handleMatchApi(req);
+        }
+        // Add a Pawl: invitation pages and API — same pre-SSR pattern.
+        if (isPawlPath(pathname)) {
+          return handlePawlRequest(req);
         }
         // Safety/Admin API (GET + POST /api/safety/*) — same pre-SSR pattern.
         if (pathname.startsWith("/api/safety/")) {

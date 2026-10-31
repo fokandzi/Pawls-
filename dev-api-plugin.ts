@@ -23,6 +23,7 @@ import { handleAuthPost } from "./src/auth-handler.ts";
 import { handleMatchCreatePost } from "./dog-profile-handler.ts";
 import { handleMatchApi } from "./match-api-handler.ts";
 import { handleSafetyApi } from "./safety-api-handler.ts";
+import { handlePawlRequest, isPawlPath } from "./pawl-api-handler.ts";
 import { handleProvidersApi } from "./provider-api-handler.ts";
 import { handleBookingApi } from "./booking-api-handler.ts";
 import { handleWaitlistPost } from "./waitlist-handler.ts";
@@ -77,6 +78,8 @@ export function devApiPlugin(): Plugin {
               web = await handleMatchCreatePost(toWebRequest(req));
             } else if (pathname.startsWith("/api/match/")) {
               web = await handleMatchApi(toWebRequest(req));
+            } else if (isPawlPath(pathname)) {
+              web = await handlePawlRequest(toWebRequest(req));
             } else if (pathname.startsWith("/api/safety/")) {
               web = await handleSafetyApi(toWebRequest(req));
             } else if (pathname.startsWith("/api/providers/")) {

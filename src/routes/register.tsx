@@ -52,6 +52,11 @@ function RegisterPage() {
             <p className="mt-3 text-base text-gray-600 sm:text-lg">
               {t("auth.register.sub", L)}
             </p>
+            {search?.pawl ? (
+              <p className="mt-4 rounded-xl bg-[var(--pawls-cream-100)] px-4 py-3 text-sm font-medium text-[var(--pawls-ink-700)]">
+                {t("pawl.invitationKept", L)}
+              </p>
+            ) : null}
           </div>
 
           <form

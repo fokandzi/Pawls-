@@ -26,6 +26,7 @@ import { requireUser } from "./lib/auth/authz";
 import { verificationGate } from "./lib/auth/login-gate";
 import { deleteUserAccount } from "./lib/auth/deletion";
 import { verifyAttributionToken } from "./lib/attribution";
+import { bindCookieInvite, resumeInvitePath } from "./lib/pawl-core";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NO_STORE = "no-store, max-age=0, must-revalidate";
@@ -258,6 +259,9 @@ export async function handleRegisterPost(request: Request): Promise<Response> {
         links: REGISTER_LINKS,
       });
     }
+    // An Add a Pawl invitation follows the new account from here on: the
+    // verification link may open in another browser, without the cookie.
+    await bindCookieInvite(request, userId, true);
     if (outcome.sent) {
       return noticePage(request, {
         titleKey: "auth.register.checkTitle",
@@ -536,6 +540,24 @@ export async function handleResendVerificationRequest(request: Request): Promise
   }
 }
 
+/**
+ * Post-authentication landing: the waiting Add a Pawl invitation if there is
+ * one, otherwise the usual page. The invitation path is built on the server from
+ * a stored token; no redirect target is ever taken from the request.
+ *
+ * Exactly one Set-Cookie here: vercel-entry.ts and dev-api-plugin.ts copy headers
+ * with setHeader, so a second cookie would overwrite the session. The invitation
+ * page clears its own cookie on the next request.
+ */
+async function authenticatedRedirect(
+  request: Request,
+  userId: number,
+  fallback: string,
+  sessionCookie: string,
+): Promise<Response> {
+  return redirectResponse((await resumeInvitePath(request, userId)) ?? fallback, [sessionCookie]);
+}
+
 // ---- login ------------------------------------------------------------------
 async function handleLogin(request: Request): Promise<Response> {
   const csrf = assertSameOrigin(request);
@@ -618,6 +640,8 @@ async function handleLogin(request: Request): Promise<Response> {
       mailConfigured: emailConfigured(),
     });
     if (gate === "block-unverified") {
+      // The password is proved: keep any invitation for when the address is.
+      await bindCookieInvite(request, Number(user.id), false);
       // No session is issued, and we say exactly why. `/verify-email` explains
       // the flow; the register form re-issues a verification link for an
       // unverified address (the session-only resend endpoint cannot be used
@@ -648,7 +672,7 @@ async function handleLogin(request: Request): Promise<Response> {
                   WHERE id = ${user.id} AND password_hash = ${user.password_hash}`;
     }
     const session = await createSession(request, Number(user.id));
-    return redirectResponse("/match", [session.cookieHeader]);
+    return await authenticatedRedirect(request, Number(user.id), "/match", session.cookieHeader);
   } catch (err) {
     console.error("[auth] login failed", err);
     return serverErrorResponse(request);
@@ -693,7 +717,7 @@ async function handleVerifyEmail(request: Request): Promise<Response> {
     }
     await sql()`UPDATE users SET email_verified_at = NOW(), updated_at = NOW() WHERE id = ${consumed.userId}`;
     const session = await createSession(request, consumed.userId);
-    return redirectResponse("/match/create?verified=1", [session.cookieHeader]);
+    return await authenticatedRedirect(request, consumed.userId, "/match/create?verified=1", session.cookieHeader);
   } catch (err) {
     console.error("[auth] verify failed", err);
     return serverErrorResponse(request, VERIFY_LINKS);

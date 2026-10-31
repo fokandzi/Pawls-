@@ -1,5 +1,5 @@
 import { AppHeader, AppFooter } from "../lib/app-header";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { seoHead } from "../lib/seo";
 import { t, normalizeLang, DEFAULT_LANG, type Lang } from "../lib/i18n";
@@ -47,6 +47,8 @@ export const Route = createFileRoute("/match/conversations_/$id")({
 function ConversationThreadPage() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
+  // Add a Pawl "Plan another walk": a prepared first line, never auto-sent.
+  const walkDraft = ((useSearch({ strict: false }) as any) ?? {}).draft === "walk";
   const [lang, setLang] = useState<Lang>("fr");
   const [meId, setMeId] = useState<number | null>(null);
   const [conversation, setConversation] = useState<ConversationMeta | null>(null);
@@ -112,6 +114,7 @@ function ConversationThreadPage() {
         if (!mine.user) { setStatus("loggedOut"); return; }
         setLang(normalizeLang(mine.user.lang));
         setMeId(mine.user.id);
+        if (walkDraft) setNewMsg((current) => current || t("pawl.walkDraft", normalizeLang(mine.user.lang)));
         await loadConversation();
         pollTimer = setInterval(loadConversation, 5000);
       } catch {
@@ -123,7 +126,7 @@ function ConversationThreadPage() {
       cancelled = true;
       if (pollTimer) clearInterval(pollTimer);
     };
-  }, [conversationId]);
+  }, [conversationId, walkDraft]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });

@@ -40,6 +40,7 @@ import {
   isConversationParticipant,
 } from "./src/lib/message-core";
 import { handleDogPhotoRequest } from "./src/lib/dog-photo-route";
+import { noteFirstPawlMessage } from "./src/lib/pawl-core";
 
 const NO_STORE = "no-store, max-age=0, must-revalidate";
 
@@ -345,6 +346,7 @@ export async function handleMatchApi(request: Request): Promise<Response> {
           const body = await readBody(request);
           const result = await sendMessage(sessionUser.id, conversationId, body.body, body.senderProfileId);
           if (!result.ok) return json({ ok: false, error: result.error }, result.status);
+          await noteFirstPawlMessage(sessionUser.id, conversationId);
           return json({ ok: true, message: result.message });
         }
 
