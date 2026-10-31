@@ -308,6 +308,11 @@ export async function getOrCreateConversation(sessionUserId: number, sessionUser
   return { ok: true, status: 200, conversationId: Number((created[0] as any).conversation_id) };
 }
 
+/** A hidden dog stays hidden from a friend; a match already saw it in discovery. */
+function visibleDog<T extends { profile_visibility?: string | null }>(row: T, matched: boolean): Partial<T> & Record<string, any> {
+  return matched || row.profile_visibility !== "hidden" ? row : {};
+}
+
 /** Conversations visible to the session user, newest activity first. */
 export async function conversationsForUser(sessionUserId: number, sessionUserIsTest: boolean): Promise<ConversationSummary[]> {
   const friendIds = await friendIdsOf(sessionUserId);
@@ -323,6 +328,7 @@ export async function conversationsForUser(sessionUserId: number, sessionUserIsT
       d.photo_url,
       d.location,
       d.city,
+      d.profile_visibility,
       lm.id AS last_msg_id,
       lm.body AS last_body,
       lm.sender_user_id AS last_sender,
@@ -342,7 +348,7 @@ export async function conversationsForUser(sessionUserId: number, sessionUserIsT
       ORDER BY id DESC LIMIT 1
     ) lm ON true
     LEFT JOIN LATERAL (
-      SELECT id, dog_name, breed, photo_url, location, city FROM dog_profiles
+      SELECT id, dog_name, breed, photo_url, location, city, profile_visibility FROM dog_profiles
       WHERE user_id = u.id AND is_demo = false AND source = ANY('{"user"}'::text[])
       ORDER BY id ASC LIMIT 1
     ) d ON true
@@ -366,13 +372,15 @@ export async function conversationsForUser(sessionUserId: number, sessionUserIsT
       AND (gm.matched IS NOT NULL OR u.id = ANY(${friendIds}::int[]))
     ORDER BY COALESCE(c.last_message_at, c.created_at) DESC
   `;
-  return (rows as any[]).map((r) => ({
+  return (rows as any[]).map((r) => {
+    const dog = visibleDog(r, !!r.matched);
+    return {
     id: Number(r.cid),
     other_user_id: Number(r.other_user_id),
-    other_dog_id: r.dog_id === null || r.dog_id === undefined ? null : Number(r.dog_id),
-    dog_name: r.dog_name ?? null,
-    breed: r.breed ?? null,
-    photo_url: r.photo_url ?? null,
+    other_dog_id: dog.dog_id === null || dog.dog_id === undefined ? null : Number(dog.dog_id),
+    dog_name: dog.dog_name ?? null,
+    breed: dog.breed ?? null,
+    photo_url: dog.photo_url ?? null,
     location: r.matched ? (r.location ?? null) : null,
     city: r.matched ? (r.city ?? null) : null,
     owner_name: r.owner_name ?? null,
@@ -380,7 +388,8 @@ export async function conversationsForUser(sessionUserId: number, sessionUserIsT
     last_message_at: r.last_at ? String(r.last_at) : null,
     last_sender_user_id: r.last_sender === null || r.last_sender === undefined ? null : Number(r.last_sender),
     unread_count: Number(r.unread ?? 0),
-  }));
+    };
+  });
 }
 
 /**
@@ -403,10 +412,11 @@ export async function conversationView(sessionUserId: number, conversationId: nu
       d.breed,
       d.photo_url,
       d.location,
-      d.city
+      d.city,
+      d.profile_visibility
     FROM users u
     LEFT JOIN LATERAL (
-      SELECT id, dog_name, breed, photo_url, location, city FROM dog_profiles
+      SELECT id, dog_name, breed, photo_url, location, city, profile_visibility FROM dog_profiles
       WHERE user_id = u.id AND is_demo = false AND source = ANY('{"user"}'::text[])
       ORDER BY id ASC LIMIT 1
     ) d ON true
@@ -414,6 +424,7 @@ export async function conversationView(sessionUserId: number, conversationId: nu
   `;
   const info = (rows[0] ?? {}) as any;
   const matched = await genuineActiveMatchBetween(sessionUserId, otherId);
+  const dog = visibleDog(info, matched);
 
   const msgs = await q`
     SELECT id, conversation_id, sender_user_id, sender_profile_id, body, created_at, read_at
@@ -426,10 +437,10 @@ export async function conversationView(sessionUserId: number, conversationId: nu
     conversation: {
       id: conv.id,
       other_user_id: otherId,
-      other_dog_id: info.dog_id === null || info.dog_id === undefined ? null : Number(info.dog_id),
-      dog_name: info.dog_name ?? null,
-      breed: info.breed ?? null,
-      photo_url: info.photo_url ?? null,
+      other_dog_id: dog.dog_id === null || dog.dog_id === undefined ? null : Number(dog.dog_id),
+      dog_name: dog.dog_name ?? null,
+      breed: dog.breed ?? null,
+      photo_url: dog.photo_url ?? null,
       location: matched ? (info.location ?? null) : null,
       city: matched ? (info.city ?? null) : null,
       owner_name: info.owner_name ?? null,

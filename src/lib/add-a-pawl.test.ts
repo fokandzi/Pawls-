@@ -735,6 +735,18 @@ describe("block, unblock and removal", () => {
     expect((await friendsOf(friend.cookie)).blocked).toHaveLength(0);
   });
 
+  test("a dog hidden after the friendship disappears for a friend, in the list and the thread", async () => {
+    const { host, friend, conversationId } = await pair();
+    await q`UPDATE dog_profiles SET profile_visibility = 'hidden' WHERE id = ${host.dogId}`;
+    const thread = await (await view(friend.cookie, conversationId)).json();
+    expect(thread.conversation.dog_name).toBe(null);
+    expect(thread.conversation.photo_url).toBe(null);
+    expect(thread.conversation.owner_name).toBeTruthy();
+    const list = await (await matchApi.handleMatchApi(get("/api/match/conversations", friend.cookie))).json();
+    expect(list.conversations[0].dog_name).toBe(null);
+    expect((await friendsOf(friend.cookie)).friends[0].dog_name).toBe(null);
+  });
+
   test("a friend gets no location; a match still does", async () => {
     const { host, friend, conversationId } = await pair();
     const asFriend = await (await view(friend.cookie, conversationId)).json();
