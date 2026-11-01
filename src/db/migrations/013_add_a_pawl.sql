@@ -11,7 +11,7 @@
 --   bearer value: any verified account holding it can become that owner's friend,
 --   which opens messaging and shows the owner's name, with no further approval
 --   from the owner. It signs nobody in. Rotate or revoke to end a leaked token.
---   Hashing it would need a server secret; see the handoff, owner decision.
+--   Storage is an open owner decision: docs/features/PAWLS_ADD_A_PAWL_TOKEN_STORAGE.md
 --   Revoke = set revoked_at. Rotate = revoke + insert a new row.
 --
 -- pawl_friendships
