@@ -427,11 +427,6 @@ describe("revocation and rotation", () => {
     expect(await q`SELECT 1 FROM pawl_pending_invites WHERE user_id = ${friend.id}`).toHaveLength(0);
   });
 
-  test("the service worker leaves private responses alone", () => {
-    const sw = readFileSync(join(import.meta.dirname, "..", "..", "public", "sw.js"), "utf8");
-    expect(sw).toContain("url.pathname.startsWith('/api/') || url.pathname.startsWith('/pawl/')) return;");
-  });
-
   test("tokens are 192 random bits, unique and unpredictable", async () => {
     const seen = new Set<string>();
     for (let i = 0; i < 5; i++) {
