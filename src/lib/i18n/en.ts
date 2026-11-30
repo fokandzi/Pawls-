@@ -353,6 +353,11 @@ export const en: Record<string, string> = {
   "home.waitlistInvalidTitle": "Invalid email address",
   "home.waitlistInvalidBody": "Please provide a valid email address to join the waitlist.",
 
+  // Account deletion confirmation (auth-handler redirects to /?deleted=1)
+  "home.deletedTitle": "Your account has been deleted",
+  "home.deletedBody": "All of your Pawls data has been erased: profile, dogs, matches, messages and bookings. You can create a new account at any time.",
+  "home.deletedDismiss": "Dismiss this message",
+
   // Language toggle
   "lang.switchTo": "Français",
   "lang.label": "Language",
@@ -784,6 +789,10 @@ export const en: Record<string, string> = {
   "detail.loginToBook": "Log in to book — bookings are tied to your account and to one of your own dogs.",
   "detail.login": "Log in",
   "detail.date": "Date",
+  "detail.datePlaceholder": "DD/MM/YYYY",
+  "detail.dateHint": "Day/month/year — for example 05/12/2026.",
+  "detail.dateInvalid": "Incomplete or non-existent date. Use the format DD/MM/YYYY.",
+  "detail.dateOutOfRange": "Pick a date between today and 30 days from now.",
   "detail.time": "Time",
   "detail.selectTime": "Select a time",
   "detail.pickDate": "Pick a date to see the slots this provider actually published.",

@@ -8,6 +8,20 @@ import { t, type Lang } from "./i18n";
 
 const CATEGORIES = ["spam", "harassment", "inappropriate_content", "fake_profile", "other"] as const;
 
+/**
+ * Explicit category -> i18n key map. Deriving the key from the raw value
+ * ("inappropriate_content" -> safety.categoryInappropriatecontent) produced raw
+ * keys on screen for the two multi-word categories, so the mapping is spelled
+ * out here and matches the dictionaries in src/lib/i18n.
+ */
+const CATEGORY_KEY: Record<(typeof CATEGORIES)[number], string> = {
+  spam: "safety.categorySpam",
+  harassment: "safety.categoryHarassment",
+  inappropriate_content: "safety.categoryInappropriate",
+  fake_profile: "safety.categoryFake",
+  other: "safety.categoryOther",
+};
+
 export interface ReportModalProps {
   lang: Lang;
   targetType: "user" | "dog" | "message" | "provider";
@@ -82,7 +96,7 @@ export function ReportModal({ lang, targetType, targetId, targetName, onClose, o
                   className="w-full rounded-xl border border-[var(--pawls-cream-200)] bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-[var(--pawls-terracotta-500)]"
                 >
                   {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>{t(`safety.category${c.charAt(0).toUpperCase()}${c.slice(1).replace(/_/g, "")}`, L)}</option>
+                    <option key={c} value={c}>{t(CATEGORY_KEY[c], L)}</option>
                   ))}
                 </select>
               </div>
