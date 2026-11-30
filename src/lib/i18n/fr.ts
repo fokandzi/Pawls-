@@ -352,6 +352,11 @@ export const fr: Record<string, string> = {
   "home.waitlistInvalidTitle": "Adresse email invalide",
   "home.waitlistInvalidBody": "Merci d'indiquer une adresse email valide pour rejoindre la liste d'attente.",
 
+  // Account deletion confirmation (auth-handler redirects to /?deleted=1)
+  "home.deletedTitle": "Votre compte a bien été supprimé",
+  "home.deletedBody": "Toutes vos données Pawls ont été effacées : profil, chiens, matchs, messages et réservations. Vous pouvez créer un nouveau compte à tout moment.",
+  "home.deletedDismiss": "Fermer ce message",
+
   // Language toggle
   "lang.switchTo": "English",
   "lang.label": "Langue",
@@ -816,6 +821,10 @@ export const fr: Record<string, string> = {
   "detail.loginToBook": "Connectez-vous pour réserver — les réservations sont liées à votre compte et à l'un de vos chiens.",
   "detail.login": "Se connecter",
   "detail.date": "Date",
+  "detail.datePlaceholder": "JJ/MM/AAAA",
+  "detail.dateHint": "Format jour/mois/année — par exemple 05/12/2026.",
+  "detail.dateInvalid": "Date incomplète ou inexistante. Utilisez le format JJ/MM/AAAA.",
+  "detail.dateOutOfRange": "Choisissez une date entre aujourd'hui et 30 jours.",
   "detail.time": "Heure",
   "detail.selectTime": "Choisissez une heure",
   "detail.pickDate": "Choisissez une date pour voir les créneaux réellement publiés par ce prestataire.",
