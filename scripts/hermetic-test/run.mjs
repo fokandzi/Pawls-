@@ -36,6 +36,7 @@ const repo = resolve(here, "..", "..");
 
 const DEFAULT_SUITES = [
   "src/lib/auth/security-hardening.test.ts",
+  "src/lib/auth/mailer-allowlist.test.ts",
   "src/lib/launch-fixes.test.ts",
   "src/lib/match-ui.test.ts",
   "src/lib/seo-titles.test.ts",

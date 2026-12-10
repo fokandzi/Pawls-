@@ -84,7 +84,7 @@ export interface MailMessage {
   text: string;
 }
 
-interface MailLogEntry {
+export interface MailLogEntry {
   to: string;
   subject: string;
   body: string;
@@ -92,6 +92,23 @@ interface MailLogEntry {
   status: "test" | "sent" | "failed";
   error?: string | null;
   providerId?: string | null;
+}
+
+/** Where delivery attempts are appended. The real one is the `mail_log` table. */
+export type MailLogSink = (entry: MailLogEntry) => Promise<void> | void;
+
+let mailLogSink: MailLogSink | null = null;
+
+/**
+ * Test/drill seam (2026-12-10): replace the mail_log writer so a suite can
+ * observe exactly what would be stored without a database, a module mock or any
+ * module mocking at all. Pass `null` to restore the real SQL insert.
+ *
+ * While a sink is installed the opportunistic retention sweep is skipped too —
+ * a replaced sink means "nothing here may touch the real table".
+ */
+export function setMailLogSink(sink: MailLogSink | null): void {
+  mailLogSink = sink;
 }
 
 /**
@@ -102,6 +119,14 @@ interface MailLogEntry {
  * original column set so the attempt is still recorded honestly.
  */
 async function recordMail(entry: MailLogEntry): Promise<void> {
+  if (mailLogSink) {
+    try {
+      await mailLogSink(entry);
+    } catch (err) {
+      console.error("[auth-mail] mail_log sink failed (continuing)", err);
+    }
+    return;
+  }
   try {
     await sql()`
       INSERT INTO mail_log ("to", subject, body, mode, status, error, provider_id)
@@ -169,6 +194,8 @@ const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
 /** Fire-and-forget retention sweep, at most once per process per hour. */
 function maybePurgeMailLog(): void {
+  // A replaced sink means the real table is off-limits (tests, drills).
+  if (mailLogSink) return;
   const now = Date.now();
   if (now - lastMailLogSweep < SWEEP_INTERVAL_MS) return;
   lastMailLogSweep = now;
