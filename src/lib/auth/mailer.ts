@@ -29,7 +29,44 @@ const DEFAULT_FROM = "Pawls <no-reply@pawls.club>";
 export type MailResult =
   | { ok: true; mode: "test" }
   | { ok: true; mode: "prod"; id?: string }
-  | { ok: false; mode: "prod"; error: string };
+  | { ok: false; mode: "prod"; error: string }
+  /** Sandbox allowlist refused this recipient: nothing was sent, nothing stored. */
+  | { ok: false; mode: "blocked"; error: string };
+
+/**
+ * Sandbox-only recipient allowlist (2026-12-07).
+ *
+ * PAWLS_MAIL_RECIPIENT_ALLOWLIST holds a comma-separated list of addresses that
+ * may receive mail from this environment (e.g. "qa@pawls.club,owner@example.com").
+ *
+ *   - unset / empty  → today's behaviour, no restriction.
+ *   - set            → a send to any address NOT on the list is REFUSED before
+ *                      anything leaves the process: no provider call, no
+ *                      mail_log row (that table stores the address), and the
+ *                      console line never contains the recipient.
+ *
+ * Matching is exact on the whole address, trimmed and case-insensitive. A
+ * domain wildcard is deliberately not supported: an allowlist that can be
+ * widened by a typo is not an allowlist.
+ */
+export function mailRecipientAllowlist(): string[] | null {
+  const raw = process.env.PAWLS_MAIL_RECIPIENT_ALLOWLIST;
+  if (raw === undefined) return null;
+  const list = raw
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry.length > 0);
+  // An explicitly set but empty/blank value means "no list" — treat it as unset
+  // rather than as a list that refuses every recipient.
+  return list.length > 0 ? list : null;
+}
+
+/** True when this recipient may be mailed from here (always true when no list is set). */
+export function recipientAllowed(to: string): boolean {
+  const list = mailRecipientAllowlist();
+  if (!list) return true;
+  return list.includes(String(to ?? "").trim().toLowerCase());
+}
 
 export function mailMode(): "test" | "prod" {
   return process.env.RESEND_API_KEY ? "prod" : "test";
@@ -140,6 +177,18 @@ function maybePurgeMailLog(): void {
 
 export async function sendMail(message: MailMessage): Promise<MailResult> {
   maybePurgeMailLog();
+
+  // Sandbox allowlist gate: refused BEFORE any provider call and BEFORE any
+  // mail_log row, because mail_log stores the address. The log line below
+  // deliberately carries the subject only — never the recipient, never the
+  // body (a body can carry a reset link or the address itself).
+  if (!recipientAllowed(message.to)) {
+    console.warn(
+      `[auth-mail][RECIPIENT NOT ALLOWLISTED — REFUSED] subject="${message.subject}" — send blocked by PAWLS_MAIL_RECIPIENT_ALLOWLIST`,
+    );
+    return { ok: false, mode: "blocked", error: "Recipient not on the sandbox allowlist" };
+  }
+
   const mode = mailMode();
   if (mode === "test") {
     const raw = `TO: ${message.to}\nSUBJECT: ${message.subject}\nTEXT:\n${message.text}\nHTML:\n${message.html}`;
