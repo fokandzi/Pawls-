@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { sql } from "../db";
-import { createBookingTables } from "../db/schema";
 import { t, DEFAULT_LANG, type Lang } from "../lib/i18n";
 import { LangToggle } from "../lib/lang-toggle";
 
@@ -85,6 +84,55 @@ function maxDateStr() {
   return d.toISOString().slice(0, 10);
 }
 
+// ── French date field ────────────────────────────────────────────────────────
+// A native <input type="date"> renders in the BROWSER's locale (MM/DD/YYYY on an
+// en-US machine) and no attribute can force French. The booking form therefore
+// uses a text field that always reads jour/mois/année, and keeps the ISO value
+// (YYYY-MM-DD) in state for the availability call and the POST body.
+
+/** "JJ/MM/AAAA" -> "YYYY-MM-DD"; "" when the text is not a real calendar day. */
+function frToIso(text: string): string {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text.trim());
+  if (!m) return "";
+  const day = Number(m[1]);
+  const month = Number(m[2]);
+  const year = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1) return "";
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return "";
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
+/** "YYYY-MM-DD" -> "JJ/MM/AAAA". */
+function isoToFr(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+}
+
+/** Progressive mask: digits only, slashes inserted after day and month. */
+function maskFrDate(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 8);
+  const parts = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4, 8)].filter((p) => p.length > 0);
+  return parts.join("/");
+}
+
+/** Long, localised day label for a stored ISO date ("5 décembre 2026"). */
+function formatLongDate(iso: string, lang: Lang): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return iso;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  try {
+    return d.toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  } catch {
+    return isoToFr(iso);
+  }
+}
+
 
 // ── Route ────────────────────────────────────────────────────────────────────
 
@@ -101,7 +149,6 @@ const getProviderDetail = createServerFn({ method: "GET" })
     const { resolveRequestLang } = await import("../lib/i18n/route-lang");
     const lang = await resolveRequestLang(request);
     try {
-      await createBookingTables();
       // REAL-ONLY clause, identical to /book and to the /book/register counter
       // (src/lib/provider-core.ts): an unowned legacy "approved" row (or one
       // owned by a test account) is not public supply and has no bookable page.
@@ -159,6 +206,8 @@ function ProviderDetailPage() {
   const L: Lang = lang ?? DEFAULT_LANG;
   const [bookingService, setBookingService] = useState<Service | null>(null);
   const [form, setForm] = useState({ customerName: "", customerEmail: "", date: "", time: "" });
+  // What the person typed, always jour/mois/année; form.date keeps the ISO value.
+  const [dateText, setDateText] = useState("");
   const [dogId, setDogId] = useState("");
   const [daySlots, setDaySlots] = useState<string[]>([]);
   const [availabilitySet, setAvailabilitySet] = useState<boolean | null>(null);
@@ -171,6 +220,7 @@ function ProviderDetailPage() {
   function openBooking(service: Service) {
     setBookingService(service);
     setForm({ customerName: "", customerEmail: "", date: "", time: "" });
+    setDateText("");
     setDogId(dogs && dogs.length ? String(dogs[0].id) : "");
     setDaySlots([]);
     setAvailabilitySet(null);
@@ -185,6 +235,19 @@ function ProviderDetailPage() {
   function updateField(field: string, value: string) {
     if (field === "date") void loadSlots(value);
     setForm((prev) => ({ ...prev, [field]: value }));
+  }
+  // French date entry: the text stays JJ/MM/AAAA, form.date holds YYYY-MM-DD.
+  function updateDateText(raw: string) {
+    const masked = maskFrDate(raw);
+    setDateText(masked);
+    const iso = masked.length === 10 ? frToIso(masked) : "";
+    if (iso) {
+      updateField("date", iso);
+    } else {
+      setForm((prev) => ({ ...prev, date: "", time: "" }));
+      setDaySlots([]);
+      setAvailabilitySet(null);
+    }
   }
   // Slots come from the provider's PUBLISHED availability (migration 009). A day
   // with no window offers no slot at all — we never show invented times.
@@ -209,6 +272,16 @@ function ProviderDetailPage() {
     e.preventDefault();
     setFormError("");
     if (!bookingService || !provider) return;
+    if (!form.date) {
+      // An incomplete or impossible date is its own honest message — never a
+      // silently disabled form.
+      setFormError(dateText.trim() ? t("detail.dateInvalid", L) : t("detail.allFieldsRequired", L));
+      return;
+    }
+    if (form.date < todayStr() || form.date > maxDateStr()) {
+      setFormError(t("detail.dateOutOfRange", L));
+      return;
+    }
     if (!form.customerName.trim() || !form.customerEmail.trim() || !form.date || !form.time) {
       setFormError(t("detail.allFieldsRequired", L));
       return;
@@ -392,7 +465,7 @@ function ProviderDetailPage() {
                 <div className="mt-4 space-y-2 rounded-xl bg-[var(--pawls-cream-50)] p-4 text-left text-sm">
                   <div className="flex justify-between"><span className="text-gray-500">{t("detail.successProvider", L)}</span><span className="font-semibold text-gray-900">{bookingResult.provider_name}</span></div>
                   <div className="flex justify-between"><span className="text-gray-500">{t("detail.successService", L)}</span><span className="font-semibold text-gray-900">{bookingResult.service_name}</span></div>
-                  <div className="flex justify-between"><span className="text-gray-500">{t("detail.successDate", L)}</span><span className="font-semibold text-gray-900">{bookingResult.date}</span></div>
+                  <div className="flex justify-between"><span className="text-gray-500">{t("detail.successDate", L)}</span><span className="font-semibold text-gray-900">{formatLongDate(bookingResult.date, L)}</span></div>
                   <div className="flex justify-between"><span className="text-gray-500">{t("detail.successTime", L)}</span><span className="font-semibold text-gray-900">{bookingResult.time}</span></div>
                   <div className="flex justify-between"><span className="text-gray-500">{t("detail.successBookingId", L)}</span><span className="font-mono text-xs font-semibold text-gray-700">#{bookingResult.id}</span></div>
                 </div>
@@ -447,8 +520,34 @@ function ProviderDetailPage() {
                     )}
                   </div>
                   <div>
-                    <label className="mb-1 block text-sm font-medium text-gray-700">{t("detail.date", L)}</label>
-                    <input type="date" required value={form.date} onChange={(e) => updateField("date", e.target.value)} min={todayStr()} max={maxDateStr()} disabled={submitting} className="w-full rounded-xl border border-[var(--pawls-cream-200)] bg-white px-4 py-2.5 text-gray-900 focus:border-[var(--pawls-terracotta-500)] focus:outline-none focus:ring-2 focus:ring-[var(--pawls-terracotta-500)]/30 disabled:opacity-50" />
+                    <label htmlFor="booking-date" className="mb-1 block text-sm font-medium text-gray-700">{t("detail.date", L)}</label>
+                    {/* Text field, not type="date": the native control always
+                        renders in the browser's locale, never French. */}
+                    <input
+                      id="booking-date"
+                      type="text"
+                      required
+                      inputMode="numeric"
+                      autoComplete="off"
+                      lang={L}
+                      value={dateText}
+                      onChange={(e) => updateDateText(e.target.value)}
+                      placeholder={t("detail.datePlaceholder", L)}
+                      aria-describedby="booking-date-hint"
+                      aria-invalid={dateText.length === 10 && !form.date ? true : undefined}
+                      disabled={submitting}
+                      className="w-full rounded-xl border border-[var(--pawls-cream-200)] bg-white px-4 py-2.5 text-gray-900 placeholder:text-gray-400 focus:border-[var(--pawls-terracotta-500)] focus:outline-none focus:ring-2 focus:ring-[var(--pawls-terracotta-500)]/30 disabled:opacity-50"
+                    />
+                    <p
+                      id="booking-date-hint"
+                      className={`mt-1 text-xs ${dateText.length === 10 && !form.date ? "text-red-600" : "text-gray-400"}`}
+                    >
+                      {dateText.length === 10 && !form.date
+                        ? t("detail.dateInvalid", L)
+                        : form.date && (form.date < todayStr() || form.date > maxDateStr())
+                          ? t("detail.dateOutOfRange", L)
+                          : t("detail.dateHint", L)}
+                    </p>
                   </div>
                   <div>
                     <label className="mb-1 block text-sm font-medium text-gray-700">{t("detail.time", L)}</label>

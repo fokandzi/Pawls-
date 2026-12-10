@@ -1,4 +1,3 @@
-import { AppHeader, AppFooter } from "../lib/app-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -90,6 +89,11 @@ const NOTICE_CODES = [
   "FORBIDDEN",
   "BOOKING_NOT_FOUND",
   "DB_UNAVAILABLE",
+  // Batch F1: a no-JS booking POST that hits the 10/hour booking-create bucket
+  // is answered with a 303 to /book/my-bookings?error=RATE_LIMITED
+  // (booking-api-handler.ts coreError). Without this entry the redirect landed
+  // on a page with NO notice at all — the limit was silently swallowed.
+  "RATE_LIMITED",
 ] as const;
 
 function fill(template: string, vars: Record<string, string | number>): string {
@@ -172,7 +176,6 @@ function MyBookingsPage() {
 
   return (
     <div className="min-h-screen bg-[var(--pawls-cream-50)]">
-      <AppHeader lang={lang} />
       <main className="mx-auto w-full max-w-3xl px-4 py-10">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -258,7 +261,6 @@ function MyBookingsPage() {
 
         <p className="mt-8 text-xs text-gray-500">{t("myBookings.paymentsOff", lang)}</p>
       </main>
-      <AppFooter lang={lang} />
     </div>
   );
 }
