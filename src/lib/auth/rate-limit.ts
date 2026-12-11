@@ -14,6 +14,9 @@
  *   conversation-start:   20 / 1 hour per user           ('conversation-start')
  *   message-send:         60 / 10 min per user           ('message-send')
  *   booking-create:       10 / 1 hour per user           ('booking-create')
+ *   verification-request: 3 / 1 hour per email           ('verification-request')
+ *   pawl-confirm:         30 / 1 hour per user           ('pawl-confirm')
+ *   pawl-invite:          60 / 1 hour per user           ('pawl-invite')
  *
  * Every action a caller uses MUST be listed below: an unlisted action silently
  * falls back to 5/hour, which is how block/unmatch ran at 5/hour while
@@ -54,6 +57,9 @@ export const WINDOWS: Record<string, number> = {
   "conversation-start": 60 * 60,
   "message-send": 10 * 60,
   "booking-create": 60 * 60,
+  "verification-request": 60 * 60,
+  "pawl-confirm": 60 * 60,
+  "pawl-invite": 60 * 60,
 };
 
 export const LIMITS: Record<string, number> = {
@@ -73,6 +79,9 @@ export const LIMITS: Record<string, number> = {
   "conversation-start": 20,
   "message-send": 60,
   "booking-create": 10,
+  "verification-request": 3,
+  "pawl-confirm": 30,
+  "pawl-invite": 60,
 };
 
 /**

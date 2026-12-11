@@ -12,7 +12,8 @@
     "format": "prettier --write .",
     "db:migrate": "bun run scripts/migrate.ts",
     "db:maintain": "bun run scripts/db-maintenance.ts",
-    "test:hermetic": "node scripts/hermetic-test/run.mjs"
+    "test:hermetic": "node scripts/hermetic-test/run.mjs",
+    "test:hermetic:bun": "node scripts/hermetic-test/bun-run.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.2",

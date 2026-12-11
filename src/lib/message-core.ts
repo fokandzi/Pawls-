@@ -28,8 +28,15 @@
  * users are excluded exactly like match-core (is_demo=false, source='user').
  * A conversation can only be created on top of a genuine active match
  * between two REAL dogs — so demo entities can never participate.
+ *
+ * ADD A PAWL: an active friendship (pawl_friendships) opens messaging exactly
+ * like a match does, and closes it the same way when removed. It goes through
+ * the same gates, so a block still severs everything. A friend sees the other
+ * owner's name and dog but not their location: that stays match-only. Messaging
+ * keeps working if migration 013 has not run (see pawl-relationship.ts).
  */
 import { sql } from "../db";
+import { activeFriendshipBetween, friendIdsOf } from "./pawl-relationship";
 
 const q = sql();
 
@@ -187,6 +194,11 @@ export async function genuineActiveMatchBetween(a: number, b: number): Promise<b
   return rows.length > 0;
 }
 
+/** What entitles two users to talk: a live match or a live friendship. */
+async function relationshipBetween(a: number, b: number): Promise<boolean> {
+  return (await genuineActiveMatchBetween(a, b)) || (await activeFriendshipBetween(a, b));
+}
+
 /**
  * Cheap "can this user even see this conversation?" check, exported for callers
  * that must charge a quota BEFORE doing work (batch F1, message-send): a request
@@ -201,7 +213,7 @@ export async function isConversationParticipant(conversationId: number, userId: 
 /**
  * THE single conversation-access gate. Every message entry point (start, list,
  * view, send, mark-read) goes through this: membership in
- * conversation_participants AND no block row AND a live genuine match.
+ * conversation_participants AND no block row AND a live match or friendship.
  * Returns null for ANY denial → callers respond 404 (uniform, no existence
  * leak). Safety extends by adding block rows or flipping match state.
  */
@@ -211,7 +223,7 @@ async function conversationAccess(conversationId: number, userId: number): Promi
   const otherId = await otherParticipant(conversationId, userId);
   if (otherId === null) return null;
   if (await blockedBetween(userId, otherId)) return null;
-  if (!(await genuineActiveMatchBetween(userId, otherId))) return null;
+  if (!(await relationshipBetween(userId, otherId))) return null;
   return { conv, otherId };
 }
 
@@ -220,8 +232,8 @@ async function conversationAccess(conversationId: number, userId: number): Promi
 /**
  * Get-or-create the 1:1 conversation between the session user and otherUserId.
  * Creation is ONLY possible on top of a genuine active match between two REAL
- * dogs (is_demo=false, source='user'), same is_test parity, both users
- * email-verified, and no block row. Every denial returns 404 "no match" —
+ * dogs (is_demo=false, source='user') or a confirmed friendship, same is_test
+ * parity, both users email-verified, and no block row. Every denial returns 404 "no match" —
  * uniform, so outsiders cannot distinguish "user doesn't exist" from
  * "user exists but we're not matched".
  */
@@ -243,8 +255,8 @@ export async function getOrCreateConversation(sessionUserId: number, sessionUser
   if (!!other.is_test !== sessionUserIsTest) return { ok: false, status: 404, error: "no match" };
   if (!other.email_verified_at) return { ok: false, status: 404, error: "no match" };
 
-  // A genuine active match between two REAL dogs must exist.
-  if (!(await genuineActiveMatchBetween(sessionUserId, otherId))) {
+  // A genuine active match between two REAL dogs, or a friendship, must exist.
+  if (!(await relationshipBetween(sessionUserId, otherId))) {
     return { ok: false, status: 404, error: "no match" };
   }
 
@@ -296,8 +308,14 @@ export async function getOrCreateConversation(sessionUserId: number, sessionUser
   return { ok: true, status: 200, conversationId: Number((created[0] as any).conversation_id) };
 }
 
+/** A hidden dog stays hidden from a friend; a match already saw it in discovery. */
+function visibleDog<T extends { profile_visibility?: string | null }>(row: T, matched: boolean): Partial<T> & Record<string, any> {
+  return matched || row.profile_visibility !== "hidden" ? row : {};
+}
+
 /** Conversations visible to the session user, newest activity first. */
 export async function conversationsForUser(sessionUserId: number, sessionUserIsTest: boolean): Promise<ConversationSummary[]> {
+  const friendIds = await friendIdsOf(sessionUserId);
   const rows = await q`
     SELECT
       c.id AS cid,
@@ -310,10 +328,12 @@ export async function conversationsForUser(sessionUserId: number, sessionUserIsT
       d.photo_url,
       d.location,
       d.city,
+      d.profile_visibility,
       lm.id AS last_msg_id,
       lm.body AS last_body,
       lm.sender_user_id AS last_sender,
       lm.created_at AS last_at,
+      gm.matched,
       (SELECT count(*)::int FROM messages m
         WHERE m.conversation_id = c.id AND m.sender_user_id = u.id
           AND m.read_at IS NULL AND m.deleted_at IS NULL AND m.moderation_state = 'visible'
@@ -328,43 +348,48 @@ export async function conversationsForUser(sessionUserId: number, sessionUserIsT
       ORDER BY id DESC LIMIT 1
     ) lm ON true
     LEFT JOIN LATERAL (
-      SELECT id, dog_name, breed, photo_url, location, city FROM dog_profiles
+      SELECT id, dog_name, breed, photo_url, location, city, profile_visibility FROM dog_profiles
       WHERE user_id = u.id AND is_demo = false AND source = ANY('{"user"}'::text[])
       ORDER BY id ASC LIMIT 1
     ) d ON true
+    LEFT JOIN LATERAL (
+      SELECT true AS matched FROM matches gm
+      JOIN dog_profiles gx1 ON gx1.id = gm.profile_id_1
+      JOIN dog_profiles gx2 ON gx2.id = gm.profile_id_2
+      WHERE gm.state = 'active'
+        AND gx1.is_demo = false AND gx1.source = ANY('{"user"}'::text[])
+        AND gx2.is_demo = false AND gx2.source = ANY('{"user"}'::text[])
+        AND ((gx1.user_id = ${sessionUserId} AND gx2.user_id = u.id)
+          OR (gx1.user_id = u.id AND gx2.user_id = ${sessionUserId}))
+      LIMIT 1
+    ) gm ON true
     WHERE u.is_test = ${sessionUserIsTest}
       AND NOT EXISTS (
         SELECT 1 FROM blocks b
         WHERE (b.blocker_user_id = ${sessionUserId} AND b.blocked_user_id = u.id)
            OR (b.blocker_user_id = u.id AND b.blocked_user_id = ${sessionUserId})
       )
-      AND EXISTS (
-        SELECT 1 FROM matches gm
-        JOIN dog_profiles gx1 ON gx1.id = gm.profile_id_1
-        JOIN dog_profiles gx2 ON gx2.id = gm.profile_id_2
-        WHERE gm.state = 'active'
-          AND gx1.is_demo = false AND gx1.source = ANY('{"user"}'::text[])
-          AND gx2.is_demo = false AND gx2.source = ANY('{"user"}'::text[])
-          AND ((gx1.user_id = ${sessionUserId} AND gx2.user_id = u.id)
-            OR (gx1.user_id = u.id AND gx2.user_id = ${sessionUserId}))
-      )
+      AND (gm.matched IS NOT NULL OR u.id = ANY(${friendIds}::int[]))
     ORDER BY COALESCE(c.last_message_at, c.created_at) DESC
   `;
-  return (rows as any[]).map((r) => ({
+  return (rows as any[]).map((r) => {
+    const dog = visibleDog(r, !!r.matched);
+    return {
     id: Number(r.cid),
     other_user_id: Number(r.other_user_id),
-    other_dog_id: r.dog_id === null || r.dog_id === undefined ? null : Number(r.dog_id),
-    dog_name: r.dog_name ?? null,
-    breed: r.breed ?? null,
-    photo_url: r.photo_url ?? null,
-    location: r.location ?? null,
-    city: r.city ?? null,
+    other_dog_id: dog.dog_id === null || dog.dog_id === undefined ? null : Number(dog.dog_id),
+    dog_name: dog.dog_name ?? null,
+    breed: dog.breed ?? null,
+    photo_url: dog.photo_url ?? null,
+    location: r.matched ? (r.location ?? null) : null,
+    city: r.matched ? (r.city ?? null) : null,
     owner_name: r.owner_name ?? null,
     last_message: r.last_body ?? null,
     last_message_at: r.last_at ? String(r.last_at) : null,
     last_sender_user_id: r.last_sender === null || r.last_sender === undefined ? null : Number(r.last_sender),
     unread_count: Number(r.unread ?? 0),
-  }));
+    };
+  });
 }
 
 /**
@@ -387,16 +412,19 @@ export async function conversationView(sessionUserId: number, conversationId: nu
       d.breed,
       d.photo_url,
       d.location,
-      d.city
+      d.city,
+      d.profile_visibility
     FROM users u
     LEFT JOIN LATERAL (
-      SELECT id, dog_name, breed, photo_url, location, city FROM dog_profiles
+      SELECT id, dog_name, breed, photo_url, location, city, profile_visibility FROM dog_profiles
       WHERE user_id = u.id AND is_demo = false AND source = ANY('{"user"}'::text[])
       ORDER BY id ASC LIMIT 1
     ) d ON true
     WHERE u.id = ${otherId}
   `;
   const info = (rows[0] ?? {}) as any;
+  const matched = await genuineActiveMatchBetween(sessionUserId, otherId);
+  const dog = visibleDog(info, matched);
 
   const msgs = await q`
     SELECT id, conversation_id, sender_user_id, sender_profile_id, body, created_at, read_at
@@ -409,12 +437,12 @@ export async function conversationView(sessionUserId: number, conversationId: nu
     conversation: {
       id: conv.id,
       other_user_id: otherId,
-      other_dog_id: info.dog_id === null || info.dog_id === undefined ? null : Number(info.dog_id),
-      dog_name: info.dog_name ?? null,
-      breed: info.breed ?? null,
-      photo_url: info.photo_url ?? null,
-      location: info.location ?? null,
-      city: info.city ?? null,
+      other_dog_id: dog.dog_id === null || dog.dog_id === undefined ? null : Number(dog.dog_id),
+      dog_name: dog.dog_name ?? null,
+      breed: dog.breed ?? null,
+      photo_url: dog.photo_url ?? null,
+      location: matched ? (info.location ?? null) : null,
+      city: matched ? (info.city ?? null) : null,
       owner_name: info.owner_name ?? null,
       created_at: conv.created_at,
       last_message_at: conv.last_message_at,

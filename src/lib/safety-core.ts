@@ -33,6 +33,7 @@
 import { sql } from "../db";
 import { writeAudit } from "./auth/ensure";
 import { revokeAllSessions } from "./auth/session";
+import { severFriendship } from "./pawl-relationship";
 
 const q = sql();
 
@@ -256,6 +257,7 @@ export async function blockUser(
       ON CONFLICT (blocker_user_id, blocked_user_id) DO NOTHING
       RETURNING id
     `;
+    await severFriendship(sessionUserId, target);
     writeAudit(sessionUserId, "user_blocked", { target_user_id: target });
     return { ok: true, status: 200, alreadyBlocked: ins.length === 0 };
   } catch (err) {
@@ -271,6 +273,8 @@ export async function unblockUser(sessionUserId: number, targetUserId: number): 
     return { ok: false, status: 400, error: "invalid user id" };
   }
   try {
+    // Unblocking never revives a friendship: see severFriendship.
+    await severFriendship(sessionUserId, target);
     await q`
       DELETE FROM blocks
       WHERE blocker_user_id = ${sessionUserId} AND blocked_user_id = ${target}
@@ -613,6 +617,7 @@ export async function adminActOnReport(
           VALUES (${reporterUserId}, ${targetUserId})
           ON CONFLICT (blocker_user_id, blocked_user_id) DO NOTHING
         `;
+        await severFriendship(reporterUserId, targetUserId!);
       }
       // warn_user: no state change beyond the audit trail — the warning IS the record.
     }

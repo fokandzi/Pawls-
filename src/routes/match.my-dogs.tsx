@@ -123,6 +123,7 @@ function MyDogsPage() {
           )}
 
           <div className="mt-8 text-center">
+            <Link to="/friends" className="mr-4 text-sm font-medium text-[var(--pawls-terracotta-500)]">{t("pawl.seeFriends", L)}</Link>
             <Link to="/match" className="text-sm font-medium text-[var(--pawls-terracotta-500)]">{t("mydogs.back", L)}</Link>
           </div>
         </div>
@@ -150,6 +151,13 @@ function DogCard({ dog, lang }: { dog: MyDog; lang: Lang }) {
           </div>
           <button onClick={() => setEditing(true)} className="rounded-full bg-[var(--pawls-terracotta-500)] px-4 py-1.5 text-xs font-semibold text-white">{t("mydogs.edit", L)}</button>
         </div>
+        <Link
+          to="/my-qr"
+          search={{ dog: dog.id }}
+          className="mt-4 flex w-full items-center justify-center rounded-full border border-[var(--pawls-terracotta-500)] px-4 py-2 text-sm font-semibold text-[var(--pawls-terracotta-500)]"
+        >
+          {t("pawl.showQr", L)}
+        </Link>
         <DogPhotoAdmin dog={dog} lang={L} />
       </div>
     );

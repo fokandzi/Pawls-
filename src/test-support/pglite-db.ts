@@ -25,13 +25,25 @@ interface PendingQuery {
 
 export const pg = new PGlite();
 
+/** Same contract as neon's sql.unsafe(): a trusted fragment inlined as raw SQL. */
+class Raw {
+  sql: string;
+  constructor(fragment: string) {
+    this.sql = fragment;
+  }
+}
+
 function build(strings: TemplateStringsArray, values: unknown[]): PendingQuery {
   let text = "";
+  const params: unknown[] = [];
   strings.forEach((s, i) => {
     text += s;
-    if (i < values.length) text += `$${i + 1}`;
+    if (i >= values.length) return;
+    const value = values[i];
+    if (value instanceof Raw) text += value.sql;
+    else text += `$${params.push(value)}`;
   });
-  return { text, values };
+  return { text, values: params };
 }
 
 function txTag(strings: TemplateStringsArray, ...values: unknown[]): PendingQuery {
@@ -44,6 +56,7 @@ function tag(strings: TemplateStringsArray, ...values: unknown[]): Promise<Row[]
 }
 tag.query = (text: string, params: unknown[] = []): Promise<Row[]> =>
   pg.query(text, params as any[]).then((r) => r.rows as Row[]);
+tag.unsafe = (fragment: string) => new Raw(fragment);
 tag.transaction = async (fn: (tx: typeof txTag) => PendingQuery[]): Promise<Row[][]> => {
   const items = fn(txTag);
   return pg.transaction(async (tx) => {

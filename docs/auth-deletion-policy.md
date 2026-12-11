@@ -15,6 +15,7 @@ confirmation, CSRF-checked). No client can delete an account by id.
 | subscriptions | DELETE | No payment records stored here |
 | referrals | DELETE | User content |
 | sessions / email_tokens | DELETE / FK ON DELETE CASCADE | Session hygiene |
+| pawl_invites / pawl_friendships / pawl_pending_invites | DELETE (FK ON DELETE CASCADE on users) | Add a Pawl relationship data; the other owner keeps no trace of the pair |
 | users | DELETE (last) | — |
 | audit_log | INSERT `account_deleted` entry, KEPT forever | Audit trail (GDPR Art. 30 / internal accountability) |
 

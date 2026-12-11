@@ -87,7 +87,7 @@ interface PageShellOptions {
   headers?: Record<string, string>;
 }
 
-function pageShell({ lang, title, inner, status = 200, headers = {} }: PageShellOptions): Response {
+export function pageShell({ lang, title, inner, status = 200, headers = {} }: PageShellOptions): Response {
   const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(title)} — Pawls</title></head>
 <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:${INK};margin:0;padding:24px;display:flex;align-items:flex-start;justify-content:center;min-height:100vh;box-sizing:border-box">
 <div style="width:100%;max-width:520px;margin-top:32px">
@@ -152,6 +152,19 @@ export async function rateLimitPage(request: Request, retryAfterSeconds: number)
     status: 429,
     headers: { "Retry-After": String(Math.max(1, Math.ceil(retryAfterSeconds))) },
   });
+}
+
+/**
+ * "Send me a new link" for visitors with no session: a login refused because the
+ * address is unverified, or an expired link. With a known address the field is
+ * hidden; the server's answer is the same whether or not an account exists.
+ */
+export async function verificationRequestForm(request: Request, email?: string): Promise<string> {
+  const lang = await pageLang(request);
+  const field = email
+    ? `<input type="hidden" name="email" value="${escapeHtml(email)}">`
+    : `<input name="email" type="email" required autocomplete="email" aria-label="${escapeHtml(t("auth.email", lang))}" placeholder="${escapeHtml(t("auth.emailPlaceholder", lang))}" style="${INPUT_STYLE};margin-top:14px">`;
+  return `<form action="/auth/verification-request" method="POST">${field}<button type="submit" style="margin-top:14px;width:100%;border:0;border-radius:999px;background:${BRAND};color:#fff;font:inherit;font-weight:600;padding:13px 20px;cursor:pointer">${escapeHtml(t("auth.verifyRequest.button", lang))}</button></form>`;
 }
 
 export interface NoticePageOptions {

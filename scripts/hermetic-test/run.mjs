@@ -30,18 +30,10 @@ import childProcess from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { DEFAULT_SUITES, usesNetworkDatabase } from "./suites.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "..", "..");
-
-const DEFAULT_SUITES = [
-  "src/lib/auth/security-hardening.test.ts",
-  "src/lib/auth/mailer-allowlist.test.ts",
-  "src/lib/launch-fixes.test.ts",
-  "src/lib/match-ui.test.ts",
-  "src/lib/seo-titles.test.ts",
-  "src/lib/server-fn-auth.test.ts",
-];
 
 const SENSITIVE = /DATABASE|^PG|NEON|STRIPE|RESEND|UPLOADTHING|REVENUECAT|POSTHOG|VERCEL|MAIL_FROM|ATTRIBUTION/i;
 for (const key of Object.keys(process.env)) if (SENSITIVE.test(key)) delete process.env[key];
@@ -136,7 +128,7 @@ registerHooks({
 const suites = (process.argv.slice(2).length ? process.argv.slice(2) : DEFAULT_SUITES).map((s) => resolve(repo, s));
 for (const file of suites) {
   if (!existsSync(file)) throw new Error(`HERMETIC: no such suite ${file}`);
-  if (/["'`]\.env|DATABASE_URL/.test(readFileSync(file, "utf8"))) {
+  if (usesNetworkDatabase(readFileSync(file, "utf8"))) {
     throw new Error(`HERMETIC: refusing ${file} — it reads .env / DATABASE_URL (network database suite)`);
   }
 }

@@ -50,6 +50,13 @@ function VerifyEmailPage() {
               </form>
             </>
           )}
+          {!token && (
+            <form action="/auth/verification-request" method="POST" className="mt-4 rounded-2xl border border-[var(--pawls-cream-200)] bg-white p-6 text-left">
+              <p className="text-sm font-semibold text-gray-800">{t("auth.verifyRequest.heading", L)}</p>
+              <input name="email" type="email" required autoComplete="email" aria-label={t("auth.email", L)} placeholder={t("auth.emailPlaceholder", L)} className="mt-3 w-full rounded-full border border-[var(--pawls-cream-200)] bg-white px-5 py-3 text-gray-900 placeholder:text-gray-400 focus:border-[var(--pawls-terracotta-500)] focus:outline-none focus:ring-2 focus:ring-[var(--pawls-terracotta-500)]/30" />
+              <button type="submit" className="mt-3 inline-flex w-full items-center justify-center rounded-full border border-[var(--pawls-terracotta-500)] px-6 py-3 text-sm font-semibold text-[var(--pawls-terracotta-500)]">{t("auth.verifyRequest.button", L)}</button>
+            </form>
+          )}
           <p className="mt-6 text-sm text-gray-500">
             <Link to="/login" className="font-medium text-[var(--pawls-terracotta-500)] underline">{t("auth.verify.logIn", L)}</Link>
           </p>
