@@ -312,13 +312,16 @@ export function baseUrl(): string {
   return process.env.PUBLIC_SITE_URL || "https://pawls.club";
 }
 
+// Pawls launches French-first (Paris / Ile-de-France) and the recipient's
+// language is not known reliably at send time, so the transactional emails are
+// bilingual: French first, English below. Same link, same expiry wording.
 export function verificationEmail(to: string, token: string): MailMessage {
   const link = `${baseUrl()}/verify-email?token=${encodeURIComponent(token)}`;
   return {
     to,
-    subject: "Verify your Pawls account",
-    text: `Welcome to Pawls! Confirm your email address to activate your account:\n\n${link}\n\nThis link expires in 24 hours. If you didn't create a Pawls account, you can ignore this email.`,
-    html: `<p>Welcome to Pawls! Confirm your email address to activate your account:</p><p><a href="${link}">Verify my email</a></p><p>This link expires in 24 hours. If you didn't create a Pawls account, you can ignore this email.</p>`,
+    subject: "Confirmez votre compte Pawls / Verify your Pawls account",
+    text: `Bienvenue sur Pawls ! Confirmez votre adresse email pour activer votre compte :\n\n${link}\n\nCe lien expire dans 24 heures. Si vous n'avez pas créé de compte Pawls, ignorez cet email.\n\n---\n\nWelcome to Pawls! Confirm your email address to activate your account:\n\n${link}\n\nThis link expires in 24 hours. If you didn't create a Pawls account, you can ignore this email.`,
+    html: `<p>Bienvenue sur Pawls ! Confirmez votre adresse email pour activer votre compte :</p><p><a href="${link}">Confirmer mon email</a></p><p>Ce lien expire dans 24 heures. Si vous n'avez pas créé de compte Pawls, ignorez cet email.</p><hr><p>Welcome to Pawls! Confirm your email address to activate your account:</p><p><a href="${link}">Verify my email</a></p><p>This link expires in 24 hours. If you didn't create a Pawls account, you can ignore this email.</p>`,
   };
 }
 
@@ -326,8 +329,8 @@ export function passwordResetEmail(to: string, token: string): MailMessage {
   const link = `${baseUrl()}/reset-password?token=${encodeURIComponent(token)}`;
   return {
     to,
-    subject: "Reset your Pawls password",
-    text: `We received a request to reset your Pawls password:\n\n${link}\n\nThis link expires in 1 hour. If you didn't request this, you can safely ignore this email.`,
-    html: `<p>We received a request to reset your Pawls password:</p><p><a href="${link}">Reset my password</a></p><p>This link expires in 1 hour. If you didn't request this, you can safely ignore this email.</p>`,
+    subject: "Réinitialisez votre mot de passe Pawls / Reset your Pawls password",
+    text: `Nous avons reçu une demande de réinitialisation de votre mot de passe Pawls :\n\n${link}\n\nCe lien expire dans 1 heure. Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.\n\n---\n\nWe received a request to reset your Pawls password:\n\n${link}\n\nThis link expires in 1 hour. If you didn't request this, you can safely ignore this email.`,
+    html: `<p>Nous avons reçu une demande de réinitialisation de votre mot de passe Pawls :</p><p><a href="${link}">Réinitialiser mon mot de passe</a></p><p>Ce lien expire dans 1 heure. Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.</p><hr><p>We received a request to reset your Pawls password:</p><p><a href="${link}">Reset my password</a></p><p>This link expires in 1 hour. If you didn't request this, you can safely ignore this email.</p>`,
   };
 }
