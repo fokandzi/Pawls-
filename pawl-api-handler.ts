@@ -111,7 +111,7 @@ export async function handlePawlRequest(request: Request): Promise<Response> {
 // ── The invitation page ─────────────────────────────────────────────────────
 
 async function handleInvitePage(request: Request, url: URL, token: string): Promise<Response> {
-  const lang = pageLang(request);
+  const lang = await pageLang(request);
   let viewer: SessionUser | null = null;
   const show = (state: PawlPageState, status = 200) => {
     const res = pawlPage(lang, token, state, status);

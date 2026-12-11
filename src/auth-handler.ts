@@ -583,7 +583,7 @@ async function handleVerificationRequest(request: Request): Promise<Response> {
       titleKey: "auth.err.emailInvalidTitle",
       bodyKey: "auth.err.emailInvalidBody",
       status: 400,
-      extraHtml: verificationRequestForm(request),
+      extraHtml: await verificationRequestForm(request),
       links: NAV_HOME_LOGIN,
     });
   }
@@ -721,7 +721,7 @@ async function handleLogin(request: Request): Promise<Response> {
         bodyKey: "auth.err.unverifiedLoginBody",
         bodyArgs: { email: user.email },
         status: 403,
-        extraHtml: verificationRequestForm(request, user.email),
+        extraHtml: await verificationRequestForm(request, user.email),
         links: [
           { href: "/login", labelKey: "auth.nav.login" },
           { href: "/", labelKey: "auth.nav.home" },
@@ -782,7 +782,7 @@ async function handleVerifyEmail(request: Request): Promise<Response> {
         titleKey: "auth.err.linkInvalidTitle",
         bodyKey: "auth.err.linkInvalidBody",
         status: 404,
-        extraHtml: verificationRequestForm(request),
+        extraHtml: await verificationRequestForm(request),
         links: NAV_HOME_LOGIN,
       });
     }
