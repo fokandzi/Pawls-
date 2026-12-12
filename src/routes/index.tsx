@@ -99,16 +99,18 @@ function Home() {
       {/* Account-deletion confirmation (?deleted=1) — server-rendered, honest,
           and dismissable without needing client JS. */}
       {accountDeleted ? (
-        <section className="border-b border-[var(--pawls-cream-200)] bg-[var(--pawls-cream-50)] px-4 py-5 sm:px-6" role="status">
-          <div className="mx-auto flex max-w-3xl items-start gap-3">
-            <span className="text-2xl" aria-hidden="true">🐾</span>
-            <div className="flex-1">
-              <p className="text-base font-semibold text-gray-900">{t("home.deletedTitle", L)}</p>
-              <p className="mt-1 text-sm leading-relaxed text-gray-600">{t("home.deletedBody", L)}</p>
+        <section className="border-b border-[var(--pawls-cream-200)] bg-[var(--pawls-cream-50)] px-4 py-4 sm:px-6 sm:py-5" role="status">
+          <div className="mx-auto flex max-w-3xl flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <span className="shrink-0 text-2xl leading-none" aria-hidden="true">🐾</span>
+              <div className="min-w-0 flex-1">
+                <p className="text-base font-semibold text-gray-900">{t("home.deletedTitle", L)}</p>
+                <p className="mt-1 text-sm leading-relaxed text-gray-600">{t("home.deletedBody", L)}</p>
+              </div>
             </div>
             <a
               href="/"
-              className="shrink-0 rounded-full border border-[var(--pawls-cream-200)] bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 hover:border-[var(--pawls-terracotta-500)] hover:text-[var(--pawls-terracotta-500)]"
+              className="w-full shrink-0 rounded-full border border-[var(--pawls-cream-200)] bg-white px-3 py-2 text-center text-xs font-semibold text-gray-600 hover:border-[var(--pawls-terracotta-500)] hover:text-[var(--pawls-terracotta-500)] sm:w-auto sm:self-start sm:py-1.5"
             >
               {t("home.deletedDismiss", L)}
             </a>
