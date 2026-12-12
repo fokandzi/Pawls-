@@ -201,3 +201,15 @@ describe("conversation thread 429 copy (F1-3)", () => {
     expect(clear).toBeGreaterThan(fail);
   });
 });
+
+describe("transactional emails are French-first (Paris launch)", () => {
+  test("verification and reset: French subject and body first, English kept, one link each language", async () => {
+    const m = await import("./auth/mailer");
+    for (const mail of [m.verificationEmail("x+test@pawls-e2e.test", "tok"), m.passwordResetEmail("x+test@pawls-e2e.test", "tok")]) {
+      expect(mail.subject.startsWith("Confirmez") || mail.subject.startsWith("Réinitialisez")).toBe(true);
+      expect(mail.text.indexOf("Pawls")).toBeLessThan(mail.text.indexOf("---"));
+      expect(mail.html.split('href="').length - 1).toBe(2);
+      expect(mail.text).toContain("token=tok");
+    }
+  });
+});
