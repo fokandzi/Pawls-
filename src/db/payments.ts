@@ -1,5 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getStripe } from "../lib/stripe";
+import {
+  PAYMENTS_DISABLED_CODE,
+  PAYMENTS_DISABLED_MESSAGE,
+  PAYMENTS_DISABLED_STATUS,
+  paymentsEnabled,
+} from "../lib/payments-switch";
 import { sql } from "../db";
 import { ensureBookingTablesSql } from "./schema";
 import type Stripe from "stripe";
@@ -218,6 +224,107 @@ export type MembershipCheckoutInput = {
   priceCents: number;
 };
 
+export type MembershipCheckoutContext = {
+  data: MembershipCheckoutInput;
+  request: Request;
+};
+
+export type MembershipCheckoutResult =
+  | { url: string }
+  | { error: string; status?: number; code?: string };
+
+/**
+ * Handler body, exported so tests can call the REAL entry point directly.
+ *
+ * The payments kill switch is the FIRST statement: while payments are disabled
+ * nothing below it runs — no auth lookup, no ownership query, no Stripe call.
+ */
+export async function createMembershipCheckoutHandler({
+  data,
+  request,
+}: MembershipCheckoutContext): Promise<MembershipCheckoutResult> {
+  if (!paymentsEnabled()) {
+    return {
+      status: PAYMENTS_DISABLED_STATUS,
+      code: PAYMENTS_DISABLED_CODE,
+      error: PAYMENTS_DISABLED_MESSAGE,
+    };
+  }
+
+  // F3 (finding S1): the client chooses breederId, so the SERVER must prove
+  // the caller owns that breeder record before any checkout session exists.
+  // The CSRF middleware is not authentication — it trusts a caller-written
+  // Origin — so the identity check happens here, inside the handler.
+  const { requireUser } = await import("../lib/auth/authz");
+  const auth = await requireUser(request);
+  if (!auth.ok) return { error: "Please log in to continue." };
+  const [owned] = await sql()`
+    SELECT id FROM breeders WHERE id = ${data.breederId} AND lower(email) = lower(${auth.user.email})
+  `;
+  if (!owned && auth.user.role !== "admin") {
+    return { error: "You do not have permission to do this." };
+  }
+
+  // Gracefully handle missing Stripe key
+  const stripeKey = process.env.STRIPE_SECRET_KEY;
+  if (!stripeKey) {
+    return { error: "Payments not configured" };
+  }
+
+  const stripe = getStripe();
+
+  // Determine host for success/cancel URLs
+  let host = "http://localhost:3000";
+  try {
+    const reqHost = process.env.VERCEL_URL || process.env.PUBLIC_HOST;
+    if (reqHost) {
+      host = `https://${reqHost}`;
+    }
+  } catch {
+    // fall back to localhost
+  }
+
+  const tierLabel = data.tier === "premium" ? "Premium" : "Plus";
+  const priceEuros = (data.priceCents / 100).toFixed(0);
+
+  try {
+    const session = await stripe.checkout.sessions.create({
+      mode: "subscription",
+      success_url: `${host}/breed/${data.breederId}?upgraded=true`,
+      cancel_url: `${host}/breed/membership`,
+      line_items: [
+        {
+          price_data: {
+            currency: "eur",
+            product_data: {
+              name: `Pawls ${tierLabel} Membership`,
+              description: `${tierLabel} breeder membership — €${priceEuros}/month`,
+            },
+            unit_amount: data.priceCents,
+            recurring: {
+              interval: "month",
+            },
+          },
+          quantity: 1,
+        },
+      ],
+      metadata: {
+        breederId: String(data.breederId),
+        tier: data.tier,
+      },
+    });
+
+    if (!session.url) {
+      return { error: "Failed to create checkout session" };
+    }
+
+    return { url: session.url };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Stripe error";
+    return { error: message };
+  }
+}
+
 export const createMembershipCheckout = createServerFn({ method: "POST" })
   .validator((data: unknown): MembershipCheckoutInput => {
     if (typeof data !== "object" || data === null) {
@@ -235,77 +342,4 @@ export const createMembershipCheckout = createServerFn({ method: "POST" })
 
     return { breederId, tier: tier as "plus" | "premium", priceCents };
   })
-  .handler(async ({ data, request }): Promise<{ url: string } | { error: string }> => {
-    // F3 (finding S1): the client chooses breederId, so the SERVER must prove
-    // the caller owns that breeder record before any checkout session exists.
-    // The CSRF middleware is not authentication — it trusts a caller-written
-    // Origin — so the identity check happens here, inside the handler.
-    const { requireUser } = await import("../lib/auth/authz");
-    const auth = await requireUser(request);
-    if (!auth.ok) return { error: "Please log in to continue." };
-    const [owned] = await sql()`
-      SELECT id FROM breeders WHERE id = ${data.breederId} AND lower(email) = lower(${auth.user.email})
-    `;
-    if (!owned && auth.user.role !== "admin") {
-      return { error: "You do not have permission to do this." };
-    }
-
-    // Gracefully handle missing Stripe key
-    const stripeKey = process.env.STRIPE_SECRET_KEY;
-    if (!stripeKey) {
-      return { error: "Payments not configured" };
-    }
-
-    const stripe = getStripe();
-
-    // Determine host for success/cancel URLs
-    let host = "http://localhost:3000";
-    try {
-      const reqHost = process.env.VERCEL_URL || process.env.PUBLIC_HOST;
-      if (reqHost) {
-        host = `https://${reqHost}`;
-      }
-    } catch {
-      // fall back to localhost
-    }
-
-    const tierLabel = data.tier === "premium" ? "Premium" : "Plus";
-    const priceEuros = (data.priceCents / 100).toFixed(0);
-
-    try {
-      const session = await stripe.checkout.sessions.create({
-        mode: "subscription",
-        success_url: `${host}/breed/${data.breederId}?upgraded=true`,
-        cancel_url: `${host}/breed/membership`,
-        line_items: [
-          {
-            price_data: {
-              currency: "eur",
-              product_data: {
-                name: `Pawls ${tierLabel} Membership`,
-                description: `${tierLabel} breeder membership — €${priceEuros}/month`,
-              },
-              unit_amount: data.priceCents,
-              recurring: {
-                interval: "month",
-              },
-            },
-            quantity: 1,
-          },
-        ],
-        metadata: {
-          breederId: String(data.breederId),
-          tier: data.tier,
-        },
-      });
-
-      if (!session.url) {
-        return { error: "Failed to create checkout session" };
-      }
-
-      return { url: session.url };
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Stripe error";
-      return { error: message };
-    }
-  });
+  .handler((ctx: MembershipCheckoutContext) => createMembershipCheckoutHandler(ctx));
