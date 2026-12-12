@@ -80,29 +80,22 @@ function PressPage() {
             </p>
           </section>
 
-          {/* Founder / Team */}
+          {/* Our commitment (institutional: no personal biography) */}
           <section className="mb-16">
             <div className="rounded-2xl border border-[var(--pawls-cream-100)] bg-white p-8 shadow-sm sm:p-10">
-              <h2 className="text-2xl font-bold text-[var(--pawls-terracotta-500)]">{t("press.founderTitle", lang)}</h2>
-              <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-start">
-                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-[var(--pawls-cream-100)] text-4xl"></div>
-                <div>
-                  <h3 className="text-xl font-bold text-gray-900">{t("press.founder", lang)}</h3>
-                  <p className="mt-2 leading-relaxed text-gray-700">
-                    {t("press.founderBody", lang)}
-                  </p>
-                  <p className="mt-3 text-sm text-gray-500">
-                    {t("press.founderContactBefore", lang)}{" "}
-                    <a
-                      href="mailto:press@pawls.club"
-                      className="text-[var(--pawls-terracotta-500)] underline hover:text-[var(--pawls-terracotta-700)]"
-                    >
-                      press@pawls.club
-                    </a>
-                    .
-                  </p>
-                </div>
-              </div>
+              <h2 className="text-2xl font-bold text-[var(--pawls-terracotta-500)]">{t("press.commitTitle", lang)}</h2>
+              <h3 className="mt-4 text-xl font-bold text-gray-900">{t("press.commitTagline", lang)}</h3>
+              <p className="mt-2 leading-relaxed text-gray-700">{t("press.commitBody", lang)}</p>
+              <p className="mt-3 text-sm text-gray-500">
+                {t("press.commitContactBefore", lang)}{" "}
+                <a
+                  href="mailto:press@pawls.club"
+                  className="text-[var(--pawls-terracotta-500)] underline hover:text-[var(--pawls-terracotta-700)]"
+                >
+                  press@pawls.club
+                </a>
+                .
+              </p>
             </div>
           </section>
 
