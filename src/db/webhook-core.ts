@@ -37,6 +37,12 @@
 import type Stripe from "stripe";
 import { sql } from "../db";
 import { getStripe } from "../lib/stripe";
+import {
+  PAYMENTS_DISABLED_CODE,
+  PAYMENTS_DISABLED_MESSAGE,
+  PAYMENTS_DISABLED_STATUS,
+  paymentsEnabled,
+} from "../lib/payments-switch";
 
 // ─── Server-side config (env-driven) ───────────────────────────────────────────
 
@@ -760,6 +766,13 @@ export async function processStripeEvent(event: { id: string; type: string; data
 export async function handleStripeWebhookRequest(request: Request, opts?: WebhookOpts): Promise<Response> {
   const json = (data: unknown, status: number): Response =>
     new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+
+  // Payments kill switch — FIRST statement of the live webhook path.
+  // While payments are disabled nothing below runs: no signature verification,
+  // no Stripe SDK construction, no database access, no entitlement transition.
+  if (!paymentsEnabled()) {
+    return json({ error: PAYMENTS_DISABLED_MESSAGE, code: PAYMENTS_DISABLED_CODE }, PAYMENTS_DISABLED_STATUS);
+  }
 
   const isProd = opts?.isProd ?? isProdEnv();
   const webhookSecret = opts?.secret !== undefined ? opts.secret : process.env.STRIPE_WEBHOOK_SECRET;
