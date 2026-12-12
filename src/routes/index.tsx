@@ -327,6 +327,7 @@ function Home() {
           <p className="text-center text-sm text-gray-500 sm:text-right">
             {t("home.footerTagline", L)}
             <span className="mx-1 inline-flex flex-wrap items-center justify-center gap-x-1">
+              <Link to="/mentions-legales" className="underline hover:text-[var(--pawls-terracotta-500)]">{t("footer.legal", L)}</Link> ·{" "}
               <Link to="/privacy" className="underline hover:text-[var(--pawls-terracotta-500)]">{t("footer.privacy", L)}</Link> ·{" "}
               <Link to="/terms" className="underline hover:text-[var(--pawls-terracotta-500)]">{t("footer.terms", L)}</Link> ·{" "}
               <Link to="/safety" className="underline hover:text-[var(--pawls-terracotta-500)]">{t("footer.safety", L)}</Link> ·{" "}

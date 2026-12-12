@@ -174,6 +174,9 @@ function JoinPage() {
             <span className="text-xs text-gray-400">{t("join.footer", L)}</span>
           </div>
           <div className="flex items-center gap-4 text-sm text-gray-500">
+            <Link to="/mentions-legales" className="hover:text-[var(--pawls-terracotta-500)]">
+              {t("footer.legal", L)}
+            </Link>
             <Link to="/privacy" className="hover:text-[var(--pawls-terracotta-500)]">
               {t("footer.privacy", L)}
             </Link>

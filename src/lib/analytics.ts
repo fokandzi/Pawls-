@@ -24,10 +24,6 @@ export function trackEvent(name: string, properties?: AnalyticsProperties): void
   if (initialized) posthog.capture(name, properties);
 }
 
-export function identifyUser(email: string): void {
-  if (initialized && email.trim()) posthog.identify(email.trim().toLowerCase());
-}
-
 /**
  * Server-side event capture (used by pre-SSR handlers like registration / dog
  * creation). Shares the SAME consent gate as the client: it stays completely
