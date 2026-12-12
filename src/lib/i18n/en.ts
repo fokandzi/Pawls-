@@ -187,6 +187,7 @@ export const en: Record<string, string> = {
   "nav.openMenu": "Open menu",
   "nav.closeMenu": "Close menu",
   "footer.tagline": "The all-in-one platform for dog people.",
+  "footer.legal": "Legal notice",
   "footer.privacy": "Privacy",
   "footer.terms": "Terms",
   "footer.safety": "Safety",

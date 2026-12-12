@@ -187,6 +187,7 @@ export const fr: Record<string, string> = {
   "nav.openMenu": "Ouvrir le menu",
   "nav.closeMenu": "Fermer le menu",
   "footer.tagline": "La plateforme tout-en-un pour les amoureux des chiens.",
+  "footer.legal": "Mentions légales",
   "footer.privacy": "Confidentialité",
   "footer.terms": "Conditions",
   "footer.safety": "Sécurité",

@@ -1,5 +1,5 @@
 import { AppHeader, AppFooter } from "../lib/app-header";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { seoHead } from "../lib/seo";
 
 export const Route = createFileRoute("/privacy")({
@@ -32,17 +32,28 @@ function PrivacyPage() {
         <article className="prose prose-amber mx-auto max-w-3xl rounded-2xl bg-white p-8 shadow-sm sm:p-12">
           <h1>Politique de confidentialité</h1>
           <p className="text-sm text-gray-500">
-            Dernière mise à jour : le 20 août 2026. Cette politique décrit les données réellement traitées par Pawls aujourd'hui, sans
-            exagération.
+            Dernière mise à jour : le 12 décembre 2026. Cette politique décrit les données réellement traitées par Pawls aujourd'hui,
+            sans exagération.
           </p>
 
           <div className="mt-8 space-y-10">
-            <Section n="1" title="Responsable et portée">
+            <Section n="1" title="Responsable du traitement">
               <p>
-                Pawls (« nous ») exploite la plateforme accessible à l'adresse{" "}
-                <a href="https://pawls.club" className="text-[var(--pawls-terracotta-500)] underline">pawls.club</a>. Cette politique
-                explique quelles données personnelles sont traitées lorsque vous utilisez Pawls, et comment elles le sont. Nous
-                traitons vos données conformément au règlement général sur la protection des données (RGPD) et à la législation française.
+                Le responsable du traitement est l'éditeur indiqué dans les{" "}
+                <Link to="/mentions-legales" className="text-[var(--pawls-terracotta-500)] underline">
+                  mentions légales
+                </Link>
+                . Pawls exploite la plateforme accessible à l'adresse{" "}
+                <a href="https://pawls.club" className="text-[var(--pawls-terracotta-500)] underline">
+                  pawls.club
+                </a>
+                . Cette politique explique quelles données personnelles sont traitées lorsque vous utilisez Pawls, et comment elles le
+                sont. Nous traitons vos données conformément au règlement général sur la protection des données (RGPD) et à la
+                législation française. Pour toute question ou pour exercer vos droits :{" "}
+                <a href="mailto:pawlsclub88@gmail.com" className="text-[var(--pawls-terracotta-500)] underline">
+                  pawlsclub88@gmail.com
+                </a>
+                .
               </p>
             </Section>
 
@@ -73,7 +84,47 @@ function PrivacyPage() {
               </p>
             </Section>
 
-            <Section n="3" title="Analytics : état actuel">
+            <Section n="3" title="Prestataires techniques (sous-traitants)">
+              <p>Les prestataires suivants traitent des données pour notre compte, dans la limite de ce qui est nécessaire au service :</p>
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-[var(--pawls-cream-200)] text-left">
+                      <th className="py-2 pr-4 font-bold">Prestataire</th>
+                      <th className="py-2 pr-4 font-bold">Rôle</th>
+                      <th className="py-2 font-bold">Localisation des données</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="border-b border-[var(--pawls-cream-100)] align-top">
+                      <td className="py-2 pr-4">Vercel Inc.</td>
+                      <td className="py-2 pr-4">Hébergement et exécution du site</td>
+                      <td className="py-2">
+                        États-Unis (transferts encadrés par le Data Privacy Framework UE–États-Unis et/ou des clauses contractuelles
+                        types)
+                      </td>
+                    </tr>
+                    <tr className="border-b border-[var(--pawls-cream-100)] align-top">
+                      <td className="py-2 pr-4">Neon</td>
+                      <td className="py-2 pr-4">Base de données</td>
+                      <td className="py-2">Royaume-Uni (Londres) — pays bénéficiant d'une décision d'adéquation</td>
+                    </tr>
+                    <tr className="border-b border-[var(--pawls-cream-100)] align-top">
+                      <td className="py-2 pr-4">Resend</td>
+                      <td className="py-2 pr-4">Envoi des e-mails de vérification et de réinitialisation</td>
+                      <td className="py-2">Union européenne</td>
+                    </tr>
+                    <tr className="align-top">
+                      <td className="py-2 pr-4">UploadThing</td>
+                      <td className="py-2 pr-4">Stockage des photos de chiens</td>
+                      <td className="py-2">États-Unis</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </Section>
+
+            <Section n="4" title="Analytics : état actuel">
               <p>
                 <strong>Aucune mesure d'audience (analytics) n'est actuellement active sur Pawls.</strong> Nous n'utilisons pas encore
                 d'outil d'analyse, et aucune donnée d'usage n'est envoyée à un prestataire d'analyse. Si nous activons un jour un outil
@@ -82,7 +133,7 @@ function PrivacyPage() {
               </p>
             </Section>
 
-            <Section n="4" title="Cookies et technologies similaires">
+            <Section n="5" title="Cookies et technologies similaires">
               <p>
                 Pawls n'utilise pas de cookies publicitaires ni de traceurs tiers à des fins de profilage. Nous pouvons utiliser des
                 cookies strictement nécessaires au bon fonctionnement du service (par exemple pour maintenir votre session de
@@ -90,7 +141,7 @@ function PrivacyPage() {
               </p>
             </Section>
 
-            <Section n="5" title="Base légale du traitement">
+            <Section n="6" title="Base légale du traitement">
               <p>
                 Nous traitons vos données pour exécuter le contrat qui nous lie (fournir le service), pour satisfaire nos obligations
                 légales (notamment en matière de données), pour notre intérêt légitime à sécuriser la plateforme et à prévenir les abus,
@@ -98,7 +149,7 @@ function PrivacyPage() {
               </p>
             </Section>
 
-            <Section n="6" title="Sécurité">
+            <Section n="7" title="Sécurité">
               <p>
                 Les mots de passe sont hachés et ne sont jamais stockés en clair. Les accès à vos données sont protégés par des sessions
                 authentifiées, et les actions sensibles sont consignées dans un journal d'audit. Nous mettons en œuvre des mesures
@@ -106,31 +157,49 @@ function PrivacyPage() {
               </p>
             </Section>
 
-            <Section n="7" title="Partage des données">
+            <Section n="8" title="Partage des données">
               <p>
                 Nous ne revendons pas vos données. Vos informations de profil de chien sont visibles par les autres membres dans le cadre
                 de Match, et les messages ne sont visibles que par les participants à la conversation. Nous pouvons partager des données
-                avec nos prestataires techniques (par exemple l'hébergement de la base de données) strictement dans la mesure nécessaire
-                à la fourniture du service, et avec les autorités compétentes lorsque la loi nous y oblige.
+                avec nos prestataires techniques (voir la section 3) strictement dans la mesure nécessaire à la fourniture du service, et
+                avec les autorités compétentes lorsque la loi nous y oblige.
               </p>
             </Section>
 
-            <Section n="8" title="Conservation des données">
+            <Section n="9" title="Durées de conservation">
               <p>
-                Nous conservons vos données tant que votre compte est actif, et pendant une durée raisonnable après sa suppression
-                pour satisfaire à nos obligations légales et préserver notre journal d'audit. Vous pouvez supprimer votre compte à tout
-                moment depuis les paramètres.
+                <strong>Compte et profils :</strong> jusqu'à la suppression du compte. Vous pouvez supprimer votre compte à tout moment
+                depuis les Réglages.
+              </p>
+              <p>
+                <strong>Journal des e-mails envoyés :</strong> 30 jours (les liens qu'il contient sont masqués).
+              </p>
+              <p>
+                <strong>Jetons de vérification et de réinitialisation :</strong> supprimés après usage ou à leur expiration.
+              </p>
+              <p>
+                <strong>Journal de modération :</strong> conservé pour la sécurité de la communauté et la défense de nos droits.
               </p>
             </Section>
 
-            <Section n="9" title="Vos droits">
+            <Section n="10" title="Vos droits">
               <p>
-                Conformément au RGPD, vous disposez d'un droit d'accès, de rectification, d'effacement, de limitation, de portabilité et
-                d'opposition au traitement de vos données, ainsi que du droit de retirer un consentement donné. Pour exercer ces droits,
-                écrivez-nous à{" "}
-                <a href="mailto:hello@pawls.club" className="text-[var(--pawls-terracotta-500)] underline">hello@pawls.club</a>.
-                Vous pouvez également introduire une réclamation auprès de la CNIL.
+                Vous disposez des droits d'accès, de rectification, d'effacement, de limitation, d'opposition et de portabilité, ainsi que
+                du droit de retirer un consentement donné. Vous pouvez supprimer votre compte à tout moment depuis les Réglages ; pour
+                les autres demandes, écrivez à{" "}
+                <a href="mailto:pawlsclub88@gmail.com" className="text-[var(--pawls-terracotta-500)] underline">
+                  pawlsclub88@gmail.com
+                </a>{" "}
+                (réponse sous un mois). Vous pouvez introduire une réclamation auprès de la CNIL (
+                <a href="https://www.cnil.fr" className="text-[var(--pawls-terracotta-500)] underline">
+                  www.cnil.fr
+                </a>
+                ).
               </p>
+            </Section>
+
+            <Section n="11" title="Âge minimum">
+              <p>Pawls est réservé aux personnes de 15 ans et plus.</p>
             </Section>
           </div>
         </article>
