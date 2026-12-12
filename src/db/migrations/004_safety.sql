@@ -16,7 +16,7 @@
 --   - users.role — created by 001 with DEFAULT 'user'; 'admin' is the admin
 --     marker and is ONLY ever set server-side (migration/ops), never by a
 --     client and never self-grantable. This migration marks the owner's real
---     account (id 4, wealthprosperity7@gmail.com — the ONLY non-test user) as
+--     account (id 4, the owner's account e-mail — the ONLY non-test user) as
 --     admin via an explicit, documented UPDATE guarded by email so it can
 --     never accidentally promote a different row.
 --   - users.suspended_at / suspended_reason — new columns backing the admin
@@ -44,13 +44,13 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS suspended_at TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS suspended_reason TEXT;
 
 -- --- 2. admin bootstrap (owner's real account) ------------------------------
--- The owner (wealthprosperity7@gmail.com, user id 4) is the ONLY non-test
+-- The owner (the owner's account e-mail, user id 4) is the ONLY non-test
 -- user and the sole legitimate moderator today. Marking role='admin' here is
 -- an explicit, auditable server-side step — there is NO runtime self-grant
 -- path anywhere in the app. The email guard makes this idempotent and safe.
 UPDATE users
 SET role = 'admin', updated_at = NOW()
-WHERE id = 4 AND email = 'wealthprosperity7@gmail.com' AND role <> 'admin';
+WHERE id = 4 AND encode(sha256(lower(email)::bytea), 'hex') = '3e77b77bb73c20227f5f578dd43220bf9f38e27e6f5ac0f01e92d1b09fef67fb' AND role <> 'admin';
 
 -- --- 3. indexes for the safety hot paths ------------------------------------
 CREATE INDEX IF NOT EXISTS idx_reports_reporter_user_id ON reports(reporter_user_id);

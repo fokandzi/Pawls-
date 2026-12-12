@@ -1,5 +1,5 @@
 import { AppHeader, AppFooter } from "../lib/app-header";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { seoHead } from "../lib/seo";
 
 export const Route = createFileRoute("/terms")({
@@ -33,6 +33,13 @@ function TermsPage() {
           <h1>Conditions d'utilisation</h1>
           <p className="text-sm text-gray-500">
             Dernière mise à jour : le 20 août 2026. Ces conditions décrivent le service tel qu'il existe aujourd'hui.
+          </p>
+          <p className="text-sm text-gray-500">
+            Ces conditions sont proposées par l'éditeur identifié dans les{" "}
+            <Link to="/mentions-legales" className="text-[var(--pawls-terracotta-500)] underline">
+              mentions légales
+            </Link>
+            .
           </p>
 
           <div className="mt-8 space-y-10">

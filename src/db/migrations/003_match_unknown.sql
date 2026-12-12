@@ -10,7 +10,7 @@
 --      ('user','demo','seed','unknown'). Additive; the new value is the
 --      owner-classified UNKNOWN state (UNKNOWN is not REAL; never deleted).
 --   2. The 7 ambiguous dog profiles under the owner account (ids 31-37,
---      email wealthprosperity7@gmail.com, created 2026-08-11 by an older
+--      email the owner's account e-mail, created 2026-08-11 by an older
 --      seeded flow) are classified source='unknown' pending owner
 --      confirmation. They are excluded from discovery/swipe/matches and are
 --      NEVER destructively deleted.
