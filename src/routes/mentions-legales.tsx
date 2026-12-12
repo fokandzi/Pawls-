@@ -61,6 +61,11 @@ function MentionsLegalesPage() {
                 <a href="https://vercel.com" className="text-[var(--pawls-terracotta-500)] underline">
                   vercel.com
                 </a>
+                <br />
+                Téléphone :{" "}
+                <a href="tel:+19513836898" className="text-[var(--pawls-terracotta-500)] underline">
+                  +1 951-383-6898
+                </a>
               </p>
               <p>Base de données : Neon, centre de données AWS de Londres (Royaume-Uni).</p>
             </Bloc>
