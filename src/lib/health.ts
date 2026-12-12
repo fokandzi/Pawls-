@@ -1,50 +1,35 @@
 /**
- * Minimal health endpoint (seed of batch E — "failure visibility, no false
- * success").
+ * Minimal health endpoint — "failure visibility, no false success".
  *
- * WHY: on 2026-10-24 the only way to learn that photo upload was misconfigured
- * in Preview was to shell into the deployment and run the SDK by hand. A public
- * boolean fixes that class of blindness without exposing anything sensitive.
+ * Contract (deliberately tiny):
+ *   GET /health → 200 {"status":"ok"}        when the database answers
+ *               → 503 {"status":"degraded"}  when it does not
  *
- * Contract:
- *   GET|HEAD /health → 200 {"status":"ok","db":"ok","photosConfigured":bool,
- *                           "timestamp":"<ISO-8601>"}
- *                    → 503 {"status":"degraded","db":"unreachable",…} when the
- *                      database is not reachable (a truthful 200 here would be
- *                      the same kind of lie this phase exists to remove).
+ * Nothing else is returned: no env values, no token fragments, no counts, no
+ * user data, no commit ids, no hostnames, no feature flags. A truthful 503 is
+ * the whole point — a 200 while the database is down would be exactly the kind
+ * of lie this endpoint exists to remove.
  *
- * NOTHING sensitive is returned: no env values, no token fragments, no counts,
- * no user data, no commit ids. Only booleans, a fixed enum and a timestamp.
- * Anonymous access is intended (uptime probes have no session).
+ * Anonymous access is intended (uptime probes have no session) and the answer
+ * is never cached.
  */
 import { sql } from "../db";
-import { isDogPhotoUploadConfigured } from "./dog-photo";
 
 const NO_STORE = "no-store, max-age=0, must-revalidate";
 
 export interface HealthSnapshot {
   status: "ok" | "degraded";
-  db: "ok" | "unreachable";
-  /** True only when object storage is configured AND the token is a usable v7 token. */
-  photosConfigured: boolean;
-  timestamp: string;
 }
 
-/** Probe the database and the feature flags. Never throws. */
+/** Probe the database. Never throws, never leaks the reason it failed. */
 export async function healthSnapshot(): Promise<HealthSnapshot> {
-  let db: "ok" | "unreachable" = "unreachable";
   try {
     await sql()`SELECT 1`;
-    db = "ok";
+    return { status: "ok" };
   } catch (err) {
     console.error("[health] database probe failed", err);
+    return { status: "degraded" };
   }
-  return {
-    status: db === "ok" ? "ok" : "degraded",
-    db,
-    photosConfigured: isDogPhotoUploadConfigured(),
-    timestamp: new Date().toISOString(),
-  };
 }
 
 /** Native /health handler — wired pre-SSR in serve.ts and vercel-entry.ts. */
