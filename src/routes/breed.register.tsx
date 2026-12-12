@@ -1,3 +1,4 @@
+import { AppFooter } from "../lib/app-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useState, useEffect } from "react";
@@ -409,6 +410,7 @@ function BreederRegisterPage() {
           </div>
         </section>
       </main>
+      <AppFooter lang={L} />
     </div>
   );
 }

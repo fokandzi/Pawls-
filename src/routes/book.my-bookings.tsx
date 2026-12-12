@@ -1,3 +1,4 @@
+import { AppFooter } from "../lib/app-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -261,6 +262,7 @@ function MyBookingsPage() {
 
         <p className="mt-8 text-xs text-gray-500">{t("myBookings.paymentsOff", lang)}</p>
       </main>
+      <AppFooter lang={lang} />
     </div>
   );
 }

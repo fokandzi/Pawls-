@@ -1,3 +1,4 @@
+import { AppFooter } from "../lib/app-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -577,6 +578,7 @@ function ProviderDetailPage() {
           </div>
         </div>
       )}
+      <AppFooter lang={L} />
     </>
   );
 }

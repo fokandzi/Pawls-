@@ -1,3 +1,4 @@
+import { AppFooter } from "../lib/app-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -290,6 +291,7 @@ function BookingSuccessPage() {
           {state.signedIn && <LangToggle lang={lang} next="/book/booking-success" />}
         </div>
       </div>
+      <AppFooter lang={lang} />
     </div>
   );
 }

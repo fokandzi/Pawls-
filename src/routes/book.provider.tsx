@@ -1,3 +1,4 @@
+import { AppFooter } from "../lib/app-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -374,6 +375,7 @@ function ProviderDashboardPage() {
           </div>
         )}
       </main>
+      <AppFooter lang={lang} />
     </div>
   );
 }

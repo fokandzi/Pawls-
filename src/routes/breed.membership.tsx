@@ -1,3 +1,4 @@
+import { AppFooter } from "../lib/app-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { t, DEFAULT_LANG, type Lang } from "../lib/i18n";
 import { resolveRouteLang } from "../lib/i18n/route-lang";
@@ -145,6 +146,7 @@ function MembershipPage() {
           </div>
         </section>
       </main>
+      <AppFooter lang={L} />
     </div>
   );
 }
