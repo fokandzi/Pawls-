@@ -136,11 +136,21 @@ export async function errorPage(request: Request, opts: ErrorPageOptions): Promi
  * the visitor how long to wait and — unlike the previous version — always
  * offers routes back into the product.
  */
-export async function rateLimitPage(request: Request, retryAfterSeconds: number): Promise<Response> {
+export async function rateLimitPage(
+  request: Request,
+  retryAfterSeconds: number,
+  attemptLimit?: number,
+): Promise<Response> {
   const lang = await pageLang(request);
+  const limitLine =
+    attemptLimit === undefined
+      ? ""
+      : `<p style="margin:12px 0 0;font-size:14px;color:#7a7168">${escapeHtml(
+          fill(t("auth.err.tooManyAttempts", lang), { attempts: attemptLimit }),
+        )}</p>`;
   const inner = `<p style="margin:0;font-size:15px;line-height:1.6;color:#5b5249">${escapeHtml(
     fill(t("auth.err.tooManyBody", lang), { seconds: Math.max(1, Math.ceil(retryAfterSeconds)) }),
-  )}</p>
+  )}</p>${limitLine}
 <p style="margin:12px 0 0;font-size:14px;color:#7a7168">${escapeHtml(t("auth.err.tooManyHint", lang))}</p>${linksHtml(lang, [
     { href: "/", labelKey: "auth.nav.home" },
     { href: "/login", labelKey: "auth.nav.login" },
