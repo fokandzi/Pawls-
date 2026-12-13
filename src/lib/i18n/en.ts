@@ -1149,4 +1149,22 @@ export const en: Record<string, string> = {
   "breederDetail.price": "Price",
   "breederDetail.litterHealth": "Health Tests:",
   "breederDetail.inquire": "Inquire About This Litter",
+
+  // ── Server-side validation copy (secondary language, 2026-12-13) ──────────
+  // FR is the product default; these are the EN counterparts of the FR strings.
+  "dogProfile.err.title": "Dog profile incomplete",
+  "dogProfile.err.invalidTitle": "Information to correct",
+  "dogProfile.err.unreadable":
+    "Could not read the dog profile form. Please go back and try again.",
+  "dogProfile.err.missingFields": "Please complete the required field(s): {fields}.",
+  "dogProfile.err.invalidSize": "Please choose a valid size (small, medium, or large).",
+  "dogProfile.err.invalidEnergy": "Please choose a valid energy level (low, medium, or high).",
+  "dogProfile.field.age": "Age (a whole number from 0 to 30)",
+  "match.err.dogIdRequired": "Dog id is missing — the changes could not be saved.",
+  "match.err.targetDogIdRequired": "Target dog id is missing.",
+  "match.err.confirmRequired": "Please confirm the deletion before continuing.",
+  "match.err.otherUserIdRequired": "Recipient id is missing.",
+  "match.err.langInvalid": "Language must be 'fr' or 'en'.",
+  "auth.err.loginRequired": "Please log in to continue.",
+  "auth.err.forbidden": "You do not have permission to do this.",
 };

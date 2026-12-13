@@ -28,6 +28,7 @@
  * is one atomic statement built from data-modifying CTEs.
  */
 import { sql } from "../db";
+import { planDogUpdate } from "./dog-update";
 
 /** Single query handle (sql() is a factory; helpers live on its result). */
 const q = sql();
@@ -305,15 +306,6 @@ export async function matchesForUser(sessionUserId: number, sessionUserIsTest: b
 
 // ── Dog management (edit / delete, ownership enforced) ──────────────────────
 
-const SIZES = new Set(["small", "medium", "large"]);
-const ENERGY = new Set(["low", "medium", "high"]);
-const SEXES = new Set(["male", "female"]);
-
-function cleanStr(v: unknown, max: number): string | null {
-  if (v === null || v === undefined || v === "") return null;
-  return String(v).trim().slice(0, max) || null;
-}
-
 export interface EditDogResult {
   ok: boolean;
   status: number;
@@ -333,85 +325,13 @@ export async function editDog(sessionUserId: number, dogId: number, fields: Reco
     return { ok: false, status: 404, error: "dog not found or not owned by you" };
   }
 
-  const sets: string[] = [];
-  const vals: unknown[] = [];
-
-  const add = (col: string, val: unknown) => {
-    sets.push(`${col} = $${sets.length + 1}`);
-    vals.push(val);
-  };
-
-  const name = cleanStr(fields.dog_name, 120);
-  if (name !== null) add("dog_name", name);
-  const breed = cleanStr(fields.breed, 120);
-  if (breed !== null) add("breed", breed);
-  const temperament = cleanStr(fields.temperament, 300);
-  if (temperament !== null) add("temperament", temperament);
-  const bio = cleanStr(fields.bio, 1000);
-  if (bio !== null) add("bio", bio);
-  const vaccination = cleanStr(fields.vaccination_status, 60);
-  if (vaccination !== null) add("vaccination_status", vaccination);
-
-  const sex = cleanStr(fields.sex, 20);
-  if (sex !== null) {
-    if (!SEXES.has(sex)) return { ok: false, status: 400, error: "sex must be 'male', 'female' or empty" };
-    add("sex", sex);
-  } else {
-    add("sex", null);
-  }
-
-  const energy = cleanStr(fields.energy_level, 20);
-  if (energy !== null) {
-    if (!ENERGY.has(energy)) return { ok: false, status: 400, error: "energy_level must be low/medium/high" };
-    add("energy_level", energy);
-  }
-
-  const dob = cleanStr(fields.date_of_birth, 10);
-  if (dob !== null) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return { ok: false, status: 400, error: "date_of_birth must be YYYY-MM-DD" };
-    const d = new Date(dob + "T00:00:00Z");
-    if (Number.isNaN(d.getTime()) || d.getTime() > Date.now()) {
-      return { ok: false, status: 400, error: "date_of_birth is invalid or in the future" };
-    }
-    add("date_of_birth", dob);
-  } else {
-    add("date_of_birth", null);
-  }
-
-  if (fields.weight_kg !== undefined && fields.weight_kg !== null && fields.weight_kg !== "") {
-    const w = Number(fields.weight_kg);
-    if (!Number.isFinite(w) || w < 0.5 || w > 150) {
-      return { ok: false, status: 400, error: "weight_kg must be between 0.5 and 150" };
-    }
-    add("weight_kg", w);
-  } else {
-    add("weight_kg", null);
-  }
-
-  for (const key of ["dog_friendly", "child_friendly", "neutered_spayed"] as const) {
-    const v = fields[key];
-    if (v === "true" || v === true) add(key, true);
-    else if (v === "false" || v === false) add(key, false);
-    else if (v === "" || v === null || v === undefined) add(key, null);
-    else return { ok: false, status: 400, error: `${key} must be true/false` };
-  }
-
-  const vis = cleanStr(fields.profile_visibility, 20);
-  if (vis !== null) {
-    if (vis !== "public" && vis !== "hidden") {
-      return { ok: false, status: 400, error: "profile_visibility must be 'public' or 'hidden'" };
-    }
-    add("profile_visibility", vis);
-  }
-
-  if (sets.length === 0) return { ok: true, status: 200 }; // nothing to change
-  // Dynamic SET clause: interpolate values first so $1..$n map correctly.
-  const setSql = `${sets.join(", ")}, updated_at = NOW()`;
-  const params = [...vals, dogIdNum, sessionUserId];
-  await q.query(
-    `UPDATE dog_profiles SET ${setSql} WHERE id = $${params.length - 1} AND user_id = $${params.length}`,
-    params,
-  );
+  // Field normalisation and the UPDATE statement live in the pure planner
+  // (src/lib/dog-update.ts) so a name edit can never be silently dropped again:
+  // both `dog_name` (edit form) and `dogName` (create form) are accepted.
+  const plan = planDogUpdate(fields, dogIdNum, sessionUserId);
+  if (!plan.ok) return { ok: false, status: plan.status, error: plan.error };
+  if (plan.sql === null) return { ok: true, status: 200 }; // nothing to change
+  await q.query(plan.sql, plan.params);
   return { ok: true, status: 200 };
 }
 

@@ -40,6 +40,8 @@ import {
   isConversationParticipant,
 } from "./src/lib/message-core";
 import { handleDogPhotoRequest } from "./src/lib/dog-photo-route";
+import { langFor, validationMessage } from "./src/lib/i18n/validation";
+import type { Lang } from "./src/lib/i18n";
 
 const NO_STORE = "no-store, max-age=0, must-revalidate";
 
@@ -52,6 +54,19 @@ function json(body: unknown, status = 200): Response {
 
 function badJson(message: string, status = 400): Response {
   return json({ ok: false, error: message }, status);
+}
+
+/**
+ * Validation failure on submitted input, rendered FRENCH-FIRST.
+ *
+ * `error` is a stable machine code (dictionary key) for clients to branch on;
+ * `message` is the dictionary copy in the signed-in user's language (FR by
+ * default) — that is the string the Match UI displays, so a French user never
+ * gets an English sentence back from a form. Before 2026-12-13 these were
+ * hard-coded English sentences naming the missing field.
+ */
+function badInput(key: string, lang: Lang, status = 400): Response {
+  return json({ ok: false, error: key, message: validationMessage(key, lang) }, status);
 }
 
 function rateLimited(retryAfterSeconds: number): Response {
@@ -110,6 +125,8 @@ export async function handleMatchApi(request: Request): Promise<Response> {
 
   const sessionUser = await getSessionUser(request).catch(() => null);
   const authed = !!sessionUser;
+  // Language for every validation message this request can render back.
+  const lang: Lang = langFor(sessionUser?.preferredLanguage);
 
   switch (pathname) {
     case "/api/match/mine": {
@@ -176,7 +193,7 @@ export async function handleMatchApi(request: Request): Promise<Response> {
       const body = await readBody(request);
       const targetDogId = num(body.targetDogId ?? body.target);
       const direction = String(body.direction ?? "").trim();
-      if (targetDogId === null) return badJson("targetDogId is required");
+      if (targetDogId === null) return badInput("match.err.targetDogIdRequired", lang);
       try {
         const [isTestRows] = await sql()`SELECT is_test FROM users WHERE id = ${sessionUser.id}`;
         const isTest = !!((isTestRows as any)?.is_test);
@@ -206,7 +223,7 @@ export async function handleMatchApi(request: Request): Promise<Response> {
       if (!sessionUser) return json({ ok: false, error: "UNAUTHENTICATED", message: "Please log in to continue." }, 401);
       const body = await readBody(request);
       const dogId = num(body.dogId);
-      if (dogId === null) return badJson("dogId is required");
+      if (dogId === null) return badInput("match.err.dogIdRequired", lang);
       try {
         const result = await editDog(sessionUser.id, dogId, body);
         if (!result.ok) return json({ ok: false, error: result.error }, result.status);
@@ -226,8 +243,8 @@ export async function handleMatchApi(request: Request): Promise<Response> {
       if (!sessionUser) return json({ ok: false, error: "UNAUTHENTICATED", message: "Please log in to continue." }, 401);
       const body = await readBody(request);
       const dogId = num(body.dogId);
-      if (dogId === null) return badJson("dogId is required");
-      if (String(body.confirm ?? "") !== "1") return badJson("confirmation required");
+      if (dogId === null) return badInput("match.err.dogIdRequired", lang);
+      if (String(body.confirm ?? "") !== "1") return badInput("match.err.confirmRequired", lang);
       try {
         const result = await deleteDog(sessionUser.id, dogId);
         if (!result.ok) return json({ ok: false, error: result.error }, result.status);
@@ -249,7 +266,7 @@ export async function handleMatchApi(request: Request): Promise<Response> {
       const lang = String(body.lang ?? "").trim();
       try {
         const ok = await setUserLanguage(sessionUser.id, lang);
-        if (!ok) return badJson("lang must be 'fr' or 'en'");
+        if (!ok) return badInput("match.err.langInvalid", lang);
         const next = String(body.next ?? "").trim();
         if (next && (next.startsWith("/") || next.startsWith("http://localhost:3000") || next.startsWith("https://pawls.club"))) {
           const target = next.startsWith("http") ? new URL(next).pathname + new URL(next).search : next;
@@ -287,7 +304,7 @@ export async function handleMatchApi(request: Request): Promise<Response> {
       if (startLimit.limited) return rateLimited(startLimit.retryAfterSeconds);
       const body = await readBody(request);
       const otherUserId = num(body.otherUserId ?? body.userId);
-      if (otherUserId === null) return badJson("otherUserId is required");
+      if (otherUserId === null) return badInput("match.err.otherUserIdRequired", lang);
       try {
         const [isTestRows] = await sql()`SELECT is_test FROM users WHERE id = ${sessionUser.id}`;
         const isTest = !!((isTestRows as any)?.is_test);
