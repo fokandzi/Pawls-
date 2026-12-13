@@ -23,17 +23,29 @@ import { assertSameOrigin } from "./src/lib/auth/csrf";
 import { trackServerEvent } from "./src/lib/analytics";
 import { validateDogPhotoFile, uploadDogPhoto } from "./src/lib/dog-photo";
 import { errorPage } from "./src/lib/auth/pages";
+import { langFor } from "./src/lib/i18n/validation";
+import { t, type Lang } from "./src/lib/i18n";
 
-const REQUIRED_FIELDS = [
-  "ownerName",
-  "dogName",
-  "breed",
-  "age",
-  "size",
-  "energyLevel",
-  "temperament",
-  "location",
-] as const;
+/**
+ * Required fields, each with the dictionary key of the label the form itself
+ * shows. The validation message lists the FRENCH labels (the form is FR-first),
+ * never the raw field names the browser posted.
+ */
+const REQUIRED_FIELDS: Array<{ field: string; labelKey: string }> = [
+  { field: "ownerName", labelKey: "create.ownerName" },
+  { field: "dogName", labelKey: "create.dogName" },
+  { field: "breed", labelKey: "create.breed" },
+  { field: "age", labelKey: "dogProfile.field.age" },
+  { field: "size", labelKey: "create.size" },
+  { field: "energyLevel", labelKey: "create.energy" },
+  { field: "temperament", labelKey: "create.temperament" },
+  { field: "location", labelKey: "create.location" },
+];
+
+const CREATE_LINKS = [
+  { href: "/match/create", labelKey: "photo.nav.create" },
+  { href: "/", labelKey: "auth.nav.home" },
+];
 
 const SIZES = new Set(["small", "medium", "large"]);
 const ENERGY_LEVELS = new Set(["low", "medium", "high"]);
@@ -81,11 +93,12 @@ export async function handleMatchCreatePost(request: Request): Promise<Response>
     form = await request.formData();
   } catch (err) {
     console.error("[dog-profile] failed to parse form body", err);
-    return textResponse(
-      "Could not read the dog profile form. Please go back and try again.",
-      400,
-      "text/plain",
-    );
+    return errorPage(request, {
+      titleKey: "dogProfile.err.title",
+      bodyKey: "dogProfile.err.unreadable",
+      status: 400,
+      links: CREATE_LINKS,
+    });
   }
 
   const get = (key: string) => String(form.get(key) ?? "").trim();
@@ -119,34 +132,45 @@ export async function handleMatchCreatePost(request: Request): Promise<Response>
       headers: { Location: "/login?next=/match/create", "Cache-Control": NO_STORE },
     });
   }
-  // Validate required fields with a readable message.
+  // Validate required fields. The message is FRENCH-FIRST (i18n dictionary,
+  // signed-in user's persisted language): the E2E of 2026-12-12 saw this
+  // rejection rendered in ENGLISH on a French-first product.
+  const lang: Lang = langFor(sessionUser.preferredLanguage);
   const missing: string[] = [];
-  for (const key of REQUIRED_FIELDS) {
-    if (key === "age") {
+  for (const { field, labelKey } of REQUIRED_FIELDS) {
+    if (field === "age") {
       const age = Number(fields.age);
       if (!fields.age || !Number.isInteger(age) || age < 0 || age > 30) {
-        missing.push("age (a whole number from 0 to 30)");
+        missing.push(t(labelKey, lang));
       }
-    } else if (!fields[key]) {
-      missing.push(key);
+    } else if (!fields[field as keyof typeof fields]) {
+      missing.push(t(labelKey, lang));
     }
   }
   if (missing.length) {
-    return textResponse(
-      `Please complete the required field${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}.`,
-      400,
-      "text/plain",
-    );
+    return errorPage(request, {
+      titleKey: "dogProfile.err.title",
+      bodyKey: "dogProfile.err.missingFields",
+      bodyArgs: { fields: missing.join(", ") },
+      status: 400,
+      links: CREATE_LINKS,
+    });
   }
   if (!SIZES.has(fields.size)) {
-    return textResponse("Please choose a valid size (small, medium, or large).", 400, "text/plain");
+    return errorPage(request, {
+      titleKey: "dogProfile.err.invalidTitle",
+      bodyKey: "dogProfile.err.invalidSize",
+      status: 400,
+      links: CREATE_LINKS,
+    });
   }
   if (!ENERGY_LEVELS.has(fields.energyLevel)) {
-    return textResponse(
-      "Please choose a valid energy level (low, medium, or high).",
-      400,
-      "text/plain",
-    );
+    return errorPage(request, {
+      titleKey: "dogProfile.err.invalidTitle",
+      bodyKey: "dogProfile.err.invalidEnergy",
+      status: 400,
+      links: CREATE_LINKS,
+    });
   }
 
   // Optional dog photo: validated (JPEG/PNG/WebP, ≤ 4 MB, content-sniffed) and

@@ -1187,4 +1187,23 @@ export const fr: Record<string, string> = {
   "breederDetail.price": "Prix",
   "breederDetail.litterHealth": "Tests de santé :",
   "breederDetail.inquire": "Se renseigner sur cette portée",
+
+  // ── Server-side validation copy (FR-first, 2026-12-13) ────────────────────
+  // Every message a native form POST can render back to the user. Resolved
+  // through this dictionary (src/lib/i18n/validation.ts), never hard-coded.
+  "dogProfile.err.title": "Profil du chien incomplet",
+  "dogProfile.err.invalidTitle": "Informations à corriger",
+  "dogProfile.err.unreadable":
+    "Impossible de lire le formulaire du profil de votre chien. Revenez en arrière et réessayez.",
+  "dogProfile.err.missingFields": "Merci de compléter les champs obligatoires : {fields}.",
+  "dogProfile.err.invalidSize": "Merci de choisir une taille valide (petit, moyen ou grand).",
+  "dogProfile.err.invalidEnergy": "Merci de choisir un niveau d'énergie valide (faible, moyen ou élevé).",
+  "dogProfile.field.age": "Âge (nombre entier de 0 à 30 ans)",
+  "match.err.dogIdRequired": "Identifiant du chien manquant — impossible d'enregistrer les modifications.",
+  "match.err.targetDogIdRequired": "Identifiant du chien ciblé manquant.",
+  "match.err.confirmRequired": "Merci de confirmer la suppression avant de continuer.",
+  "match.err.otherUserIdRequired": "Identifiant du destinataire manquant.",
+  "match.err.langInvalid": "La langue doit être « fr » ou « en ».",
+  "auth.err.loginRequired": "Connectez-vous pour continuer.",
+  "auth.err.forbidden": "Vous n'avez pas la permission d'effectuer cette action.",
 };
