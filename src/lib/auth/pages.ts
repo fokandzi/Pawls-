@@ -26,6 +26,7 @@
 import { t, DEFAULT_LANG, normalizeLang, type Lang } from "../i18n";
 import { getSessionUser } from "./session";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../password-policy";
+import { maxDobForMinAge } from "./min-age";
 
 const NO_STORE = "no-store, max-age=0, must-revalidate";
 const BRAND = "#C95D43"; // --pawls-terracotta-500
@@ -204,7 +205,7 @@ const INPUT_STYLE =
  */
 export async function registerFormPage(request: Request, opts: RegisterFormOptions): Promise<Response> {
   const lang = await pageLang(request);
-  const maxDob = new Date(Date.now() - 16 * 365.25 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const maxDob = maxDobForMinAge();
   const banner = `<div style="margin:0 0 4px;padding:10px 12px;border-radius:10px;background:#fdeceb;border:1px solid #f6c9c4;font-size:14px;line-height:1.5;color:#a4361f">${
     opts.errorTitleKey
       ? `<p style="margin:0 0 4px;font-weight:700">${escapeHtml(t(opts.errorTitleKey, lang))}</p>`
