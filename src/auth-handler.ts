@@ -11,7 +11,7 @@ import {
   createSession, revokeSession, revokeOtherSessions, revokeAllSessions,
   getSessionUser, clearSessionCookieHeader, requestIsSecure, sha256Hex,
 } from "./lib/auth/session";
-import { rateLimit, clientIp } from "./lib/auth/rate-limit";
+import { rateLimit, clientIp, LOGIN_ATTEMPT_LIMIT } from "./lib/auth/rate-limit";
 import { assertSameOrigin } from "./lib/auth/csrf";
 import { sendMail, verificationEmail, passwordResetEmail, emailConfigured } from "./lib/auth/mailer";
 import {
@@ -565,7 +565,8 @@ async function handleLogin(request: Request): Promise<Response> {
   // long-lived table that gets dumped and read during incident work, so both
   // identity components are SHA-256'd before they become a key.
   const rl = await rateLimit("login", `${sha256Hex(email)}|${clientIp(request)}`);
-  if (rl.limited) return rateLimitPage(request, rl.retryAfterSeconds);
+  // The 429 page states the limit, read from the same constant the limiter uses.
+  if (rl.limited) return rateLimitPage(request, rl.retryAfterSeconds, LOGIN_ATTEMPT_LIMIT);
   // Per-account cap across rotating IPs (the email+IP key alone allows one
   // fresh budget per address an attacker controls).
   const accountRl = await rateLimit("login-account", sha256Hex(email));

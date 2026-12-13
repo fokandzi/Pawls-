@@ -292,6 +292,7 @@ export const en: Record<string, string> = {
   "auth.err.tooManyTitle": "Too many attempts",
   "auth.err.tooManyBody": "Please wait {seconds} seconds before trying again.",
   "auth.err.tooManyHint": "This limit protects your account. You can keep browsing Pawls while you wait.",
+  "auth.err.tooManyAttempts": "Limit: {attempts} attempts before a temporary block.",
   "auth.err.linkInvalidTitle": "Link invalid or expired",
   "auth.err.linkInvalidBody": "This link is invalid or has expired. Request a new one to continue.",
   "auth.err.linkUsedTitle": "Link already used",

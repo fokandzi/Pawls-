@@ -2,7 +2,7 @@
  * DB-backed rate limiting (works across serverless instances).
  *
  * Limits (configurable):
- *   login:                5 / 15 min per email+IP        ('login')
+ *   login:                LOGIN_ATTEMPT_LIMIT / 15 min per email+IP ('login')
  *   register:             5 / 1 hour per IP              ('register')
  *   verify/reset-token:   10 / 1 hour per IP+token       ('verify-token' | 'reset-token')
  *   reset-request:        3 / 1 hour per email           ('reset-request')
@@ -56,8 +56,22 @@ export const WINDOWS: Record<string, number> = {
   "booking-create": 60 * 60,
 };
 
+/**
+ * How many login attempts one email+IP pair may spend inside one 15-minute
+ * window before the next attempt is refused with 429.
+ *
+ * SINGLE SOURCE for the number: LIMITS.login below, the header comment of this
+ * file and the 429 page copy all read it from here, so the documented number
+ * cannot drift from the enforced one.
+ *
+ * The counter is charged BEFORE the password is checked, so every submission
+ * counts — a successful login spends one attempt too. That is why a window
+ * already carrying an earlier attempt blocks one submission sooner.
+ */
+export const LOGIN_ATTEMPT_LIMIT = 5;
+
 export const LIMITS: Record<string, number> = {
-  login: 5,
+  login: LOGIN_ATTEMPT_LIMIT,
   "login-account": 20,
   register: 5,
   "verify-token": 10,
