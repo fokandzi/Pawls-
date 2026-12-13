@@ -1,6 +1,7 @@
 import { AppHeader, AppFooter } from "../lib/app-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { seoHead } from "../lib/seo";
+import { MIN_AGE_YEARS } from "../lib/auth/min-age";
 
 export const Route = createFileRoute("/terms")({
   head: () =>
@@ -76,6 +77,7 @@ function TermsPage() {
             <Clause n="3" title="Compte et inscription">
               <p>
                 Pour utiliser Match et la Messagerie, vous devez créer un compte avec une adresse e-mail valide que vous devrez vérifier.
+                Pawls est réservé aux personnes majeures ({MIN_AGE_YEARS} ans et plus) : toute inscription en dessous de cet âge est refusée.
                 Vous êtes responsable de la confidentialité de vos identifiants. Vous pouvez supprimer votre compte à tout moment depuis
                 les paramètres.
               </p>

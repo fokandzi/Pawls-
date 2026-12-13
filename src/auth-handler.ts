@@ -22,6 +22,7 @@ import {
   registerFormPage,
 } from "./lib/auth/pages";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "./lib/password-policy";
+import { meetsMinAge } from "./lib/auth/min-age";
 import { requireUser } from "./lib/auth/authz";
 import { verificationGate } from "./lib/auth/login-gate";
 import { deleteUserAccount } from "./lib/auth/deletion";
@@ -198,12 +199,11 @@ export async function handleRegisterPost(request: Request): Promise<Response> {
       status: 400,
     });
   }
-  const ageMs = Date.now() - dobDate.getTime();
-  if (ageMs < 16 * 365.25 * 24 * 3600 * 1000) {
+  if (!meetsMinAge(dob)) {
     return registerFormPage(request, {
       values,
-      errorTitleKey: "auth.err.under16Title",
-      errorKey: "auth.err.under16Body",
+      errorTitleKey: "auth.err.underMinAgeTitle",
+      errorKey: "auth.err.underMinAgeBody",
       status: 400,
     });
   }

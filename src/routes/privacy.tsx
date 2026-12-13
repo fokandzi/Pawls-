@@ -1,6 +1,7 @@
 import { AppHeader, AppFooter } from "../lib/app-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { seoHead } from "../lib/seo";
+import { MIN_AGE_YEARS } from "../lib/auth/min-age";
 
 export const Route = createFileRoute("/privacy")({
   head: () =>
@@ -199,7 +200,7 @@ function PrivacyPage() {
             </Section>
 
             <Section n="11" title="Âge minimum">
-              <p>Pawls est réservé aux personnes de 15 ans et plus.</p>
+              <p>Pawls est réservé aux personnes majeures ({MIN_AGE_YEARS} ans et plus).</p>
             </Section>
           </div>
         </article>
