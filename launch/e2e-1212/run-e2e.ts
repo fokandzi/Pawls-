@@ -2,16 +2,24 @@
  * Pawls preview E2E — 16 flows over real HTTP against a Vercel PREVIEW deployment
  * backed by an isolated Neon branch. Independent test accounts, no production data.
  *
- * Usage: BASE=https://<preview> DATABASE_URL=<preview branch> bun run-e2e.ts
+ * Usage (2026-12-14 rerun): run the launch line as a prod-shaped Bun server on :3999
+ * against the isolated preview branch with PAWLS_DEV_MAIL_LINKS=1, then:
+ *   BASE=http://127.0.0.1:3999 DATABASE_URL=<preview branch> PAWLS_SERVER_LOG=<server stdout> bun run-e2e.ts
+ * The raw verify/reset link is readable only from the server's stdout (the app redacts
+ * mail_log.body); that is the single path to a real token on a host with no mail delivery.
  * Never prints a connection string, a session cookie or a token.
  */
 import { neon } from "/home/team/shared/site/node_modules/@neondatabase/serverless/index.mjs";
 import { createHash } from "node:crypto";
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const BASE = (process.env.BASE ?? "").replace(/\/$/, "");
 const ORIGIN = BASE;
 const DB = process.env.DATABASE_URL ?? "";
+const SERVER_LOG = process.env.PAWLS_SERVER_LOG ?? "";
+// Rate-limit buckets are keyed per client IP; a TEST-NET-3 address keeps every counter
+// for this run (and its reruns) away from the platform dev server and other testers.
+const XFF = process.env.E2E_XFF ?? "203.0.113.77";
 if (!BASE || !DB) {
   console.error("BASE and DATABASE_URL are required");
   process.exit(2);
@@ -39,6 +47,28 @@ function redact(s: string): string {
     .replace(/postgres(ql)?:\/\/\S+/g, "postgresql://[REDACTED]")
     .replace(/(token=)([A-Za-z0-9_\-]{5,})/g, (_m, a, b) => `${a}${b.slice(0, 4)}…`)
     .replace(/eyJ[A-Za-z0-9._-]{10,}/g, "eyJ[REDACTED]");
+}
+
+/**
+ * The only path to a REAL token on a host with no mail delivery.
+ *
+ * With PAWLS_DEV_MAIL_LINKS=1 (and NODE_ENV !== production, no VERCEL_ENV — so it can
+ * never fire on Vercel) the mailer prints the unredacted message to the server's stdout.
+ * mail_log.body stays redacted by design, so the token is read from the log, last match
+ * for that recipient winning. Nothing here writes email_verified_at: the app does that
+ * when the token is actually consumed over HTTP.
+ */
+function devLinkToken(email: string, kind: "verify-email" | "reset-password"): string | undefined {
+  if (!SERVER_LOG || !existsSync(SERVER_LOG)) return undefined;
+  const log = readFileSync(SERVER_LOG, "utf8");
+  let found: string | undefined;
+  for (const block of log.split("[auth-mail][TEST MODE").slice(1)) {
+    const to = block.match(/to=(\S+)/)?.[1];
+    if (!to || to.toLowerCase() !== email.toLowerCase()) continue;
+    const m = block.match(new RegExp(`/${kind}\\?token=([A-Za-z0-9_-]+)`));
+    if (m) found = m[1];
+  }
+  return found;
 }
 
 class Jar {
@@ -73,7 +103,7 @@ type CallRes = { status: number; location: string | null; text: string; json: an
 
 async function call(path: string, opts: CallOpts = {}): Promise<CallRes> {
   const method = opts.method ?? (opts.form || opts.json || opts.multipart ? "POST" : "GET");
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { "x-forwarded-for": XFF };
   if (opts.jar?.header()) headers["cookie"] = opts.jar.header();
   if (method !== "GET" && !opts.noOrigin) headers["origin"] = ORIGIN;
   let body: BodyInit | undefined;
@@ -208,7 +238,7 @@ async function main() {
       `HTTP ${res.status}, users row=${rows.length}, FR copy=${hasFrench(page)} :: "${page.slice(0, 200)}"`);
   }
 
-  // ═══ 2. Verification email (composition provable, delivery NOT) ════════════
+  // ═══ 2. Verification email (composition + real token; DELIVERY still not provable) ═
   {
     const rows = await q<{ id: number; subject: string | null; body: string | null; status: string | null }>(
       'SELECT id, subject, body, status FROM mail_log WHERE lower("to")=lower($1) ORDER BY id DESC LIMIT 1',
@@ -218,20 +248,35 @@ async function main() {
       rec(2, "mail_log row for verification", false, "no mail_log row written");
     } else {
       const m = rows[0];
-      // mail_log.body is "TO: … SUBJECT: … TEXT: …" and the link form varies — take any token=.
-      const tok = (m.body ?? "").match(/token=([A-Za-z0-9_-]+)/);
-      state.verifyToken = tok?.[1];
-      rec(2, "mail_log row + FR subject/body", !!tok && /vérifi/i.test(m.subject ?? ""),
-        `mail_log#${m.id} status=${m.status} subject="${m.subject}" body="${redact((m.body ?? "").replace(/\s+/g, " ")).slice(0, 220)}"`);
+      // mail_log.body is redacted by design; the REAL token comes from the server stdout
+      // (PAWLS_DEV_MAIL_LINKS=1). Both are checked so the redaction stays visible.
+      const logged = devLinkToken(A.email, "verify-email");
+      const stored = (m.body ?? "").match(/token=([A-Za-z0-9_-]+)/)?.[1];
+      state.verifyToken = logged;
+      rec(2, "mail_log row + FR subject, token redacted at rest", !!stored && /vérifi/i.test(m.subject ?? ""),
+        `mail_log#${m.id} status=${m.status} subject="${m.subject}" stored-body="${redact((m.body ?? "").replace(/\s+/g, " ")).slice(0, 120)}"`);
+      rec(2, "raw verify link readable from server stdout (dev links)", !!logged,
+        logged ? "PAWLS_DEV_MAIL_LINKS=1 link found for this recipient" : "no /verify-email?token= in the server log");
       if (!state.verifyToken) {
-        rec(2, "verification token activates the account", false, "no token= in mail_log.body — verification not exercised");
+        rec(2, "verification token activates the account", false, "no raw token available — verification not exercised");
       } else {
         const v = await call("/auth/verify-email", { form: { token: state.verifyToken }, jar: jarA, label: "verify-email" });
         const after = await q<{ email_verified: boolean }>("SELECT (email_verified_at IS NOT NULL) AS email_verified FROM users WHERE id=$1", [uA.id]);
         rec(2, "verification token activates the account", (v.status === 302 || v.status === 200) && after[0].email_verified === true,
           `HTTP ${v.status} -> ${v.location ?? ""}, email_verified=${after[0].email_verified}`);
       }
-      rec(2, "email DELIVERY", false, "NOT PROVEN on preview — no RESEND_API_KEY in the preview target; only the attempt + mail_log row are proven");
+      // B must be verified through the same real token: discovery filters candidates on
+      // email_verified_at, so without this flow 7 cannot see B (no SQL fixture is used).
+      const bTok = devLinkToken(B.email, "verify-email");
+      if (!bTok) {
+        rec(2, "B verified via its own token (flow 7 prerequisite)", false, "no raw verify token for B");
+      } else {
+        const vb = await call("/auth/verify-email", { form: { token: bTok }, jar: jarB, label: "verify-email B" });
+        const afterB = await q<{ email_verified: boolean }>("SELECT (email_verified_at IS NOT NULL) AS email_verified FROM users WHERE id=$1", [uB.id]);
+        rec(2, "B verified via its own token (flow 7 prerequisite)", (vb.status === 302 || vb.status === 200) && afterB[0].email_verified === true,
+          `HTTP ${vb.status} -> ${vb.location ?? ""}, email_verified=${afterB[0].email_verified}`);
+      }
+      rec(2, "email DELIVERY to a real inbox", false, "NOT PROVEN — no RESEND_API_KEY here; the app says \"aucun email envoyé\" and only logs TEST MODE");
     }
   }
 
@@ -256,12 +301,12 @@ async function main() {
       'SELECT id, subject, body FROM mail_log WHERE lower("to")=lower($1) ORDER BY id DESC LIMIT 1',
       [D.email],
     );
-    const tok = (rows[0]?.body ?? "").match(/token=([A-Za-z0-9_-]+)/)?.[1];
+    const tok = devLinkToken(D.email, "reset-password");
     state.resetToken = tok;
     rec(4, "reset request accepted + reset mail composed", req.status === 200 && !!tok,
-      `HTTP ${req.status}, mail_log#${rows[0]?.id} subject="${rows[0]?.subject}" body="${redact((rows[0]?.body ?? "").replace(/\s+/g, " ")).slice(0, 200)}"`);
+      `HTTP ${req.status}, mail_log#${rows[0]?.id} subject="${rows[0]?.subject}" token=${tok ? "from server stdout (dev link)" : "MISSING"}`);
     if (!tok) {
-      rec(4, "reset token applied", false, "no token= in the reset mail body — reset not exercised");
+      rec(4, "reset token applied", false, "no /reset-password?token= in the server log — reset not exercised");
     } else {
 
     const reset = await call("/auth/password-reset", { form: { token: tok, password: PW2 }, label: "reset consume" });
