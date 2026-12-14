@@ -175,6 +175,14 @@ async function main() {
   // admin role is a fixture decision on the preview branch only
   await q("UPDATE users SET role='admin' WHERE id=$1", [uAdm.id]);
 
+  // Every account that acts later needs a REAL session. Registration alone does not
+  // always leave one, and a session-less POST to /match/create redirects to /login —
+  // that is what silently starved B of a dog row on 2026-12-12 (not the lookup).
+  for (const [who, user, jar] of [["B", B, jarB], ["admin", ADM, jarAdmin], ["provider", P, jarP]] as const) {
+    const r = await login(user.email, PW, jar, `login ${who}`);
+    rec(1, `session established for ${who}`, r.status === 302, `HTTP ${r.status} -> ${r.location ?? ""}`);
+  }
+
   // registration confirmation screen must be French
   {
     await q("DELETE FROM rate_limits"); // the 5 registrations above spent the register bucket
@@ -382,8 +390,8 @@ async function main() {
     rec(7, "A's discovery feed contains B's dog", disc.status === 200 && seesB,
       `HTTP ${disc.status} count=${disc.json?.count} seesB=${seesB}`);
 
-    const sw1 = await call("/api/match/swipe", { json: { targetDogId: state.dogB, direction: "right" }, jar: jarA, label: "A swipe B" });
-    const sw2 = await call("/api/match/swipe", { json: { targetDogId: state.dogA, direction: "right" }, jar: jarB, label: "B swipe A" });
+    const sw1 = await call("/api/match/swipe", { json: { targetDogId: state.dogB, direction: "like" }, jar: jarA, label: "A swipe B" });
+    const sw2 = await call("/api/match/swipe", { json: { targetDogId: state.dogA, direction: "like" }, jar: jarB, label: "B swipe A" });
     const mrows = await q<{ id: number }>(
       "SELECT id FROM matches WHERE (profile_id_1=$1 AND profile_id_2=$2) OR (profile_id_1=$2 AND profile_id_2=$1)",
       [Math.min(state.dogA, state.dogB), Math.max(state.dogA, state.dogB)],
@@ -520,8 +528,8 @@ async function main() {
       `HTTP ${delOther.status}; row present=${stillThere.length === 1}`);
 
     // B↔P match + conversation, which A must not reach
-    await call("/api/match/swipe", { json: { targetDogId: state.dogP, direction: "right" }, jar: jarB, label: "B swipe P" });
-    await call("/api/match/swipe", { json: { targetDogId: state.dogB, direction: "right" }, jar: jarP, label: "P swipe B" });
+    await call("/api/match/swipe", { json: { targetDogId: state.dogP, direction: "like" }, jar: jarB, label: "B swipe P" });
+    await call("/api/match/swipe", { json: { targetDogId: state.dogB, direction: "like" }, jar: jarP, label: "P swipe B" });
     const startBP = await call("/api/match/conversations/start", { json: { otherUserId: uP.id }, jar: jarB, label: "start conv B->P" });
     state.convBP = startBP.json?.conversationId;
     await call(`/api/match/conversations/${state.convBP}/messages`, { json: { body: "Message privé entre B et le prestataire." }, jar: jarB, label: "B->P message" });
