@@ -45,6 +45,7 @@ const DEFAULT_SUITES = [
   "src/lib/dog-profiles-fresh-db.test.ts",
   "src/db/payments-kill-switch.test.ts",
   "src/lib/i18n/match-api-messages.test.ts",
+  "src/lib/booking-test-parity.test.ts",
 ];
 
 const SENSITIVE = /DATABASE|^PG|NEON|STRIPE|RESEND|UPLOADTHING|REVENUECAT|POSTHOG|VERCEL|MAIL_FROM|ATTRIBUTION/i;

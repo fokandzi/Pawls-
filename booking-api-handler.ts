@@ -41,6 +41,7 @@ import {
   editOwnedService,
   getBookableProvider,
   getOwnedProvider,
+  isTestUser,
   ownedServices,
   providerAvailability,
   providerBookings,
@@ -161,9 +162,20 @@ export async function handleBookingApi(request: Request): Promise<Response> {
     if (!Number.isSafeInteger(providerId) || providerId <= 0) return badJson("providerId is required");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return badJson("date (YYYY-MM-DD) is required");
     try {
-      const provider = await getBookableProvider(providerId);
+      // Test parity: a signed-in TEST account sees only test-owned supply;
+      // anonymous and real users only real-owned supply (see getBookableProvider).
+      const viewer = await getAuthUser(request).catch(() => null);
+      const provider = await getBookableProvider(providerId, await isTestUser(viewer?.id));
       if (!provider) {
-        return json({ ok: false, error: "PROVIDER_NOT_BOOKABLE", message: "This provider is not available for bookings." }, 403);
+        return json(
+          {
+            ok: false,
+            error: "PROVIDER_NOT_BOOKABLE",
+            message: "This provider is not available for bookings.",
+            messageFr: "Ce prestataire n'est pas disponible à la réservation.",
+          },
+          403,
+        );
       }
       const view = await availabilityView(providerId, date);
       return json({ ok: true, providerId, ...view });
