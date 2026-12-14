@@ -108,10 +108,17 @@ export interface BookableProvider {
  * The public/booking eligibility clause, identical to countRealProviders():
  * approved AND not demo AND owner-bound AND the owner is a real (non-test) user.
  * Returns null for anything else — unowned legacy rows included.
+ *
+ * TEST PARITY (same rule as match-core): a TEST viewer (is_test=true, created by
+ * the harness) can book ONLY test-owned providers; everyone else — anonymous
+ * visitors included — ONLY real-owned ones. Real users therefore never see or
+ * book test supply, and the full booking journey can be proven end to end with
+ * isolated test accounts. `viewerIsTest` defaults to false (the public rule).
  */
-export async function getBookableProvider(providerId: number): Promise<BookableProvider | null> {
+export async function getBookableProvider(providerId: number, viewerIsTest = false): Promise<BookableProvider | null> {
   const pid = Number(providerId);
   if (!Number.isSafeInteger(pid) || pid <= 0) return null;
+  const ownerIsTest = viewerIsTest === true;
   const rows = (await sql()`
     SELECT p.id, p.name, p.owner_user_id
     FROM providers p
@@ -120,10 +127,22 @@ export async function getBookableProvider(providerId: number): Promise<BookableP
       AND p.is_demo = false
       AND p.approval_status = 'approved'
       AND p.owner_user_id IS NOT NULL
-      AND u.is_test = false
+      AND u.is_test = ${ownerIsTest}
     LIMIT 1
   `) as unknown as BookableProvider[];
   return rows?.[0] ?? null;
+}
+
+/** Whether `userId` is a harness test account. Unknown / failed read → false (public rule). */
+export async function isTestUser(userId: number | null | undefined): Promise<boolean> {
+  const uid = Number(userId);
+  if (!Number.isSafeInteger(uid) || uid <= 0) return false;
+  try {
+    const rows = (await sql()`SELECT is_test FROM users WHERE id = ${uid}`) as unknown as { is_test: boolean | null }[];
+    return rows?.[0]?.is_test === true;
+  } catch {
+    return false;
+  }
 }
 
 /** The provider row OWNED by `ownerUserId` (any approval status), or null. */
@@ -351,7 +370,7 @@ export async function createBookingForActor(actor: BookingActor, input: BookingC
   const serviceId = Number(input.serviceId);
 
   // Provider must be REAL, approved supply — the same clause as the directory.
-  const provider = await getBookableProvider(providerId);
+  const provider = await getBookableProvider(providerId, await isTestUser(actor.userId));
   if (!provider) {
     return fail(
       403,

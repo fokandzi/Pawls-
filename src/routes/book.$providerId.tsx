@@ -153,7 +153,16 @@ const getProviderDetail = createServerFn({ method: "GET" })
       // REAL-ONLY clause, identical to /book and to the /book/register counter
       // (src/lib/provider-core.ts): an unowned legacy "approved" row (or one
       // owned by a test account) is not public supply and has no bookable page.
-      const [provider] = await sql()`SELECT p.id, p.name, p.category, p.description, p.location, p.image_url, p.rating, p.review_count FROM providers p JOIN users u ON u.id = p.owner_user_id WHERE p.id = ${data.providerId} AND p.is_demo = false AND p.approval_status = 'approved' AND p.owner_user_id IS NOT NULL AND u.is_test = false`;
+      // Test parity (getBookableProvider): a signed-in TEST account sees only
+      // test-owned providers; anonymous and real users only real-owned ones.
+      let viewerIsTest = false;
+      try {
+        const { getSessionUser } = await import("../lib/auth/session");
+        const { isTestUser } = await import("../lib/booking-core");
+        const viewer = request ? await getSessionUser(request) : null;
+        viewerIsTest = await isTestUser(viewer?.id);
+      } catch { viewerIsTest = false; }
+      const [provider] = await sql()`SELECT p.id, p.name, p.category, p.description, p.location, p.image_url, p.rating, p.review_count FROM providers p JOIN users u ON u.id = p.owner_user_id WHERE p.id = ${data.providerId} AND p.is_demo = false AND p.approval_status = 'approved' AND p.owner_user_id IS NOT NULL AND u.is_test = ${viewerIsTest}`;
       if (!provider) return { provider: null, services: [], dogs: [], signedIn: false, error: "PROVIDER_NOT_FOUND", lang };
       const services = await sql()`SELECT id, name, price_cents, duration_minutes FROM services WHERE provider_id = ${data.providerId} ORDER BY name`;
       // The customer books ONE OF THEIR OWN DOGS (batch D1). The offer below is
