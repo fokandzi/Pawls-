@@ -1,0 +1,259 @@
+[e2e-local] prod-shaped server on http://127.0.0.1:3999
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+[auth-mail][TEST MODE — NOT SENT] to=e2e-1212-mxne31tg.a@pawls.test subject="Confirmez votre compte Pawls / Verify your Pawls account"
+TO: e2e-1212-mxne31tg.a@pawls.test
+SUBJECT: Confirmez votre compte Pawls / Verify your Pawls account
+TEXT:
+Bienvenue sur Pawls ! Confirmez votre adresse email pour activer votre compte :
+
+https://pawls.club/verify-email?token=vj4-T7bDs8CzExOZoaOdM8DPZqkNK_uC59W7n-8vx_I
+
+Ce lien expire dans 24 heures. Si vous n'avez pas créé de compte Pawls, ignorez cet email.
+
+---
+
+Welcome to Pawls! Confirm your email address to activate your account:
+
+https://pawls.club/verify-email?token=vj4-T7bDs8CzExOZoaOdM8DPZqkNK_uC59W7n-8vx_I
+
+This link expires in 24 hours. If you didn't create a Pawls account, you can ignore this email.
+HTML:
+<p>Bienvenue sur Pawls ! Confirmez votre adresse email pour activer votre compte :</p><p><a href="https://pawls.club/verify-email?token=vj4-T7bDs8CzExOZoaOdM8DPZqkNK_uC59W7n-8vx_I">Confirmer mon email</a></p><p>Ce lien expire dans 24 heures. Si vous n'avez pas créé de compte Pawls, ignorez cet email.</p><hr><p>Welcome to Pawls! Confirm your email address to activate your account:</p><p><a href="https://pawls.club/verify-email?token=vj4-T7bDs8CzExOZoaOdM8DPZqkNK_uC59W7n-8vx_I">Verify my email</a></p><p>This link expires in 24 hours. If you didn't create a Pawls account, you can ignore this email.</p>
+[auth-mail][TEST MODE — NOT SENT] to=e2e-1212-mxne31tg.b@pawls.test subject="Confirmez votre compte Pawls / Verify your Pawls account"
+TO: e2e-1212-mxne31tg.b@pawls.test
+SUBJECT: Confirmez votre compte Pawls / Verify your Pawls account
+TEXT:
+Bienvenue sur Pawls ! Confirmez votre adresse email pour activer votre compte :
+
+https://pawls.club/verify-email?token=4MPmHibf86WOSFIGrwsPnXv4X4B8eohXi1oE8O14rPY
+
+Ce lien expire dans 24 heures. Si vous n'avez pas créé de compte Pawls, ignorez cet email.
+
+---
+
+Welcome to Pawls! Confirm your email address to activate your account:
+
+https://pawls.club/verify-email?token=4MPmHibf86WOSFIGrwsPnXv4X4B8eohXi1oE8O14rPY
+
+This link expires in 24 hours. If you didn't create a Pawls account, you can ignore this email.
+HTML:
+<p>Bienvenue sur Pawls ! Confirmez votre adresse email pour activer votre compte :</p><p><a href="https://pawls.club/verify-email?token=4MPmHibf86WOSFIGrwsPnXv4X4B8eohXi1oE8O14rPY">Confirmer mon email</a></p><p>Ce lien expire dans 24 heures. Si vous n'avez pas créé de compte Pawls, ignorez cet email.</p><hr><p>Welcome to Pawls! Confirm your email address to activate your account:</p><p><a href="https://pawls.club/verify-email?token=4MPmHibf86WOSFIGrwsPnXv4X4B8eohXi1oE8O14rPY">Verify my email</a></p><p>This link expires in 24 hours. If you didn't create a Pawls account, you can ignore this email.</p>
+[auth-mail][TEST MODE — NOT SENT] to=e2e-1212-mxne31tg.admin@pawls.test subject="Confirmez votre compte Pawls / Verify your Pawls account"
+TO: e2e-1212-mxne31tg.admin@pawls.test
+SUBJECT: Confirmez votre compte Pawls / Verify your Pawls account
+TEXT:
+Bienvenue sur Pawls ! Confirmez votre adresse email pour activer votre compte :
+
+https://pawls.club/verify-email?token=YxE6n9wVysr-H2WhdzveF0PY9LTgF43qW0VPnMotubg
+
+Ce lien expire dans 24 heures. Si vous n'avez pas créé de compte Pawls, ignorez cet email.
+
+---
+
+Welcome to Pawls! Confirm your email address to activate your account:
+
+https://pawls.club/verify-email?token=YxE6n9wVysr-H2WhdzveF0PY9LTgF43qW0VPnMotubg
+
+This link expires in 24 hours. If you didn't create a Pawls account, you can ignore this email.
+HTML:
+<p>Bienvenue sur Pawls ! Confirmez votre adresse email pour activer votre compte :</p><p><a href="https://pawls.club/verify-email?token=YxE6n9wVysr-H2WhdzveF0PY9LTgF43qW0VPnMotubg">Confirmer mon email</a></p><p>Ce lien expire dans 24 heures. Si vous n'avez pas créé de compte Pawls, ignorez cet email.</p><hr><p>Welcome to Pawls! Confirm your email address to activate your account:</p><p><a href="https://pawls.club/verify-email?token=YxE6n9wVysr-H2WhdzveF0PY9LTgF43qW0VPnMotubg">Verify my email</a></p><p>This link expires in 24 hours. If you didn't create a Pawls account, you can ignore this email.</p>
+[auth-mail][TEST MODE — NOT SENT] to=e2e-1212-mxne31tg.provider@pawls.test subject="Confirmez votre compte Pawls / Verify your Pawls account"
+TO: e2e-1212-mxne31tg.provider@pawls.test
+SUBJECT: Confirmez votre compte Pawls / Verify your Pawls account
+TEXT:
+Bienvenue sur Pawls ! Confirmez votre adresse email pour activer votre compte :
+
+https://pawls.club/verify-email?token=R4E7Ww77NPMMBAj_5h-dOY9H56gPhQ31w-7cDOWncTU
+
+Ce lien expire dans 24 heures. Si vous n'avez pas créé de compte Pawls, ignorez cet email.
+
+---
+
+Welcome to Pawls! Confirm your email address to activate your account:
+
+https://pawls.club/verify-email?token=R4E7Ww77NPMMBAj_5h-dOY9H56gPhQ31w-7cDOWncTU
+
+This link expires in 24 hours. If you didn't create a Pawls account, you can ignore this email.
+HTML:
+<p>Bienvenue sur Pawls ! Confirmez votre adresse email pour activer votre compte :</p><p><a href="https://pawls.club/verify-email?token=R4E7Ww77NPMMBAj_5h-dOY9H56gPhQ31w-7cDOWncTU">Confirmer mon email</a></p><p>Ce lien expire dans 24 heures. Si vous n'avez pas créé de compte Pawls, ignorez cet email.</p><hr><p>Welcome to Pawls! Confirm your email address to activate your account:</p><p><a href="https://pawls.club/verify-email?token=R4E7Ww77NPMMBAj_5h-dOY9H56gPhQ31w-7cDOWncTU">Verify my email</a></p><p>This link expires in 24 hours. If you didn't create a Pawls account, you can ignore this email.</p>
+[auth-mail][TEST MODE — NOT SENT] to=e2e-1212-mxne31tg.d@pawls.test subject="Confirmez votre compte Pawls / Verify your Pawls account"
+TO: e2e-1212-mxne31tg.d@pawls.test
+SUBJECT: Confirmez votre compte Pawls / Verify your Pawls account
+TEXT:
+Bienvenue sur Pawls ! Confirmez votre adresse email pour activer votre compte :
+
+https://pawls.club/verify-email?token=7oAbFTUHVLvAMFPsP4_Y0SJwwCCh2llErmS_J3XNKFA
+
+Ce lien expire dans 24 heures. Si vous n'avez pas créé de compte Pawls, ignorez cet email.
+
+---
+
+Welcome to Pawls! Confirm your email address to activate your account:
+
+https://pawls.club/verify-email?token=7oAbFTUHVLvAMFPsP4_Y0SJwwCCh2llErmS_J3XNKFA
+
+This link expires in 24 hours. If you didn't create a Pawls account, you can ignore this email.
+HTML:
+<p>Bienvenue sur Pawls ! Confirmez votre adresse email pour activer votre compte :</p><p><a href="https://pawls.club/verify-email?token=7oAbFTUHVLvAMFPsP4_Y0SJwwCCh2llErmS_J3XNKFA">Confirmer mon email</a></p><p>Ce lien expire dans 24 heures. Si vous n'avez pas créé de compte Pawls, ignorez cet email.</p><hr><p>Welcome to Pawls! Confirm your email address to activate your account:</p><p><a href="https://pawls.club/verify-email?token=7oAbFTUHVLvAMFPsP4_Y0SJwwCCh2llErmS_J3XNKFA">Verify my email</a></p><p>This link expires in 24 hours. If you didn't create a Pawls account, you can ignore this email.</p>
+[auth] login allowed for unverified user 353: outbound email is not configured, so no verification could ever be sent
+[auth] login allowed for unverified user 354: outbound email is not configured, so no verification could ever be sent
+[auth] login allowed for unverified user 355: outbound email is not configured, so no verification could ever be sent
+[auth-mail][TEST MODE — NOT SENT] to=e2e-1212-mxne31tg.d@pawls.test subject="Réinitialisez votre mot de passe Pawls / Reset your Pawls password"
+TO: e2e-1212-mxne31tg.d@pawls.test
+SUBJECT: Réinitialisez votre mot de passe Pawls / Reset your Pawls password
+TEXT:
+Nous avons reçu une demande de réinitialisation de votre mot de passe Pawls :
+
+https://pawls.club/reset-password?token=IgjZd4yY3wlB1njwENIe5iWLz2qU3geaVycX-uOI96g
+
+Ce lien expire dans 1 heure. Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.
+
+---
+
+We received a request to reset your Pawls password:
+
+https://pawls.club/reset-password?token=IgjZd4yY3wlB1njwENIe5iWLz2qU3geaVycX-uOI96g
+
+This link expires in 1 hour. If you didn't request this, you can safely ignore this email.
+HTML:
+<p>Nous avons reçu une demande de réinitialisation de votre mot de passe Pawls :</p><p><a href="https://pawls.club/reset-password?token=IgjZd4yY3wlB1njwENIe5iWLz2qU3geaVycX-uOI96g">Réinitialiser mon mot de passe</a></p><p>Ce lien expire dans 1 heure. Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.</p><hr><p>We received a request to reset your Pawls password:</p><p><a href="https://pawls.club/reset-password?token=IgjZd4yY3wlB1njwENIe5iWLz2qU3geaVycX-uOI96g">Reset my password</a></p><p>This link expires in 1 hour. If you didn't request this, you can safely ignore this email.</p>
+[auth] login allowed for unverified user 356: outbound email is not configured, so no verification could ever be sent
+[dog-photo] storage config missing: UPLOADTHING_TOKEN is not set in this environment
+[dog-photo] UPLOAD_FAILED (503): object storage not configured (missing): UPLOADTHING_TOKEN is not set in this environment
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+175 |   }
+176 | };
+177 | async function getServerFnById(id, access) {
+178 |   const serverFnInfo = manifest[id];
+179 |   if (!serverFnInfo) {
+180 |     throw new Error("Server function info not found for " + id);
+                    ^
+error: Server function info not found for f3ecd58fd7c3139606490a7ad1d890ad9744f993ea15bf56301db15b48ad1fea
+     status: 500,
+ statusText: undefined,
+    headers: undefined,
+       data: undefined,
+       body: undefined,
+  unhandled: true,
+
+      at getServerFnById (/home/team/shared/site/dist/server/server.js:180:15)
+      at /home/team/shared/site/dist/server/server.js:654:24
+      at run (node:async_hooks:144:29)
+      at runWithStartContext (/home/team/shared/site/dist/server/server.js:234:23)
+      at serverFnHandler (/home/team/shared/site/dist/server/server.js:1605:18)
+      at /home/team/shared/site/dist/server/server.js:1515:22
+      at /home/team/shared/site/dist/server/server.js:467:63
+      at /home/team/shared/site/dist/server/server.js:1515:22
+      at executeMiddleware (/home/team/shared/site/dist/server/server.js:1534:9)
+      at /home/team/shared/site/dist/server/server.js:1618:57
+
+175 |   }
+176 | };
+177 | async function getServerFnById(id, access) {
+178 |   const serverFnInfo = manifest[id];
+179 |   if (!serverFnInfo) {
+180 |     throw new Error("Server function info not found for " + id);
+                    ^
+error: Server function info not found for f3ecd58fd7c3139606490a7ad1d890ad9744f993ea15bf56301db15b48ad1fea
+      at getServerFnById (/home/team/shared/site/dist/server/server.js:180:15)
+      at /home/team/shared/site/dist/server/server.js:654:24
+      at run (node:async_hooks:144:29)
+      at runWithStartContext (/home/team/shared/site/dist/server/server.js:234:23)
+      at serverFnHandler (/home/team/shared/site/dist/server/server.js:1605:18)
+      at /home/team/shared/site/dist/server/server.js:1515:22
+      at /home/team/shared/site/dist/server/server.js:467:63
+      at /home/team/shared/site/dist/server/server.js:1515:22
+      at executeMiddleware (/home/team/shared/site/dist/server/server.js:1534:9)
+      at /home/team/shared/site/dist/server/server.js:1618:57
+
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
