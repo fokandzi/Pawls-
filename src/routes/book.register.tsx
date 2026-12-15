@@ -1,3 +1,4 @@
+import { AppFooter } from "../lib/app-header";
 /**
  * /book/register — provider application (P1 batch C: honest + authenticated).
  *
@@ -495,6 +496,7 @@ function ProviderRegisterPage() {
           </div>
         </section>
       </main>
+      <AppFooter lang={lang} />
     </div>
   );
 }

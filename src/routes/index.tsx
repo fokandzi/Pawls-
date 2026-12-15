@@ -5,6 +5,7 @@ import { TrustBadges } from "../lib/social-proof";
 import { AppHeader } from "../lib/app-header";
 import { AppIcon } from "../lib/app-icon";
 import { t, DEFAULT_LANG, type Lang } from "../lib/i18n";
+import { resolveRouteLang } from "../lib/i18n/route-lang";
 
 const getBusinessName = createServerFn({ method: "GET" }).handler(async () => {
   try {
@@ -44,12 +45,25 @@ export const Route = createFileRoute("/")({
       ? Object.fromEntries(new URLSearchParams(rawSearch.startsWith("?") ? rawSearch.slice(1) : rawSearch).entries())
       : (rawSearch ?? {})) as Record<string, unknown>;
     const subscribed = String(search.subscribed ?? "") === "1";
+    // ?deleted=1 — the native account-deletion handler (src/auth-handler.ts)
+    // sends the person here after erasing their account, so the homepage has to
+    // confirm it instead of looking like an unrelated fresh visit.
+    const accountDeleted = String(search.deleted ?? "") === "1";
     // ?waitlist=invalid|error — the native handler reports failure honestly and
     // the form must say so instead of showing the success card.
     const waitlistStatus = String(search.waitlist ?? "");
+    // FR-first: the visitor's persisted language (FR default, never throws).
+    let lang: Lang = DEFAULT_LANG;
+    try {
+      lang = await resolveRouteLang();
+    } catch {
+      lang = DEFAULT_LANG;
+    }
     return {
       businessName,
+      lang,
       subscribed,
+      accountDeleted,
       waitlistInvalid: waitlistStatus === "invalid",
       waitlistError: waitlistStatus === "error",
     };
@@ -74,14 +88,35 @@ const features: {
 ];
 
 function Home() {
-  const { businessName, subscribed, waitlistInvalid, waitlistError } = Route.useLoaderData();
-  // Public landing renders FR by default (DEFAULT_LANG='fr'); a persisted
-  // FR|EN toggle arrives with the full i18n phase.
-  const L: Lang = DEFAULT_LANG;
+  const { businessName, subscribed, waitlistInvalid, waitlistError, accountDeleted, lang: serverLang } = Route.useLoaderData();
+  // FR-first: the server already resolved the visitor's persisted language.
+  const L: Lang = (serverLang as Lang | undefined) ?? DEFAULT_LANG;
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <AppHeader />
+      <AppHeader lang={L} />
+
+      {/* Account-deletion confirmation (?deleted=1) — server-rendered, honest,
+          and dismissable without needing client JS. */}
+      {accountDeleted ? (
+        <section className="border-b border-[var(--pawls-cream-200)] bg-[var(--pawls-cream-50)] px-4 py-4 sm:px-6 sm:py-5" role="status">
+          <div className="mx-auto flex max-w-3xl flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <span className="shrink-0 text-2xl leading-none" aria-hidden="true">🐾</span>
+              <div className="min-w-0 flex-1">
+                <p className="text-base font-semibold text-gray-900">{t("home.deletedTitle", L)}</p>
+                <p className="mt-1 text-sm leading-relaxed text-gray-600">{t("home.deletedBody", L)}</p>
+              </div>
+            </div>
+            <a
+              href="/"
+              className="w-full shrink-0 rounded-full border border-[var(--pawls-cream-200)] bg-white px-3 py-2 text-center text-xs font-semibold text-gray-600 hover:border-[var(--pawls-terracotta-500)] hover:text-[var(--pawls-terracotta-500)] sm:w-auto sm:self-start sm:py-1.5"
+            >
+              {t("home.deletedDismiss", L)}
+            </a>
+          </div>
+        </section>
+      ) : null}
 
       {/* Hero Section */}
       <section className="relative flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[var(--pawls-cream-50)] to-white px-4 pb-12 pt-8 text-center sm:px-6 sm:pb-20 sm:pt-14">
@@ -292,6 +327,7 @@ function Home() {
           <p className="text-center text-sm text-gray-500 sm:text-right">
             {t("home.footerTagline", L)}
             <span className="mx-1 inline-flex flex-wrap items-center justify-center gap-x-1">
+              <Link to="/mentions-legales" className="underline hover:text-[var(--pawls-terracotta-500)]">{t("footer.legal", L)}</Link> ·{" "}
               <Link to="/privacy" className="underline hover:text-[var(--pawls-terracotta-500)]">{t("footer.privacy", L)}</Link> ·{" "}
               <Link to="/terms" className="underline hover:text-[var(--pawls-terracotta-500)]">{t("footer.terms", L)}</Link> ·{" "}
               <Link to="/safety" className="underline hover:text-[var(--pawls-terracotta-500)]">{t("footer.safety", L)}</Link> ·{" "}

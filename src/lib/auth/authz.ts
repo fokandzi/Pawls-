@@ -5,6 +5,8 @@
  * server-side (e.g. via SQL).
  */
 import { getSessionUser, type SessionUser } from "./session";
+import { DEFAULT_LANG } from "../i18n";
+import { langFor, validationMessage } from "../i18n/validation";
 
 export type { SessionUser };
 
@@ -20,7 +22,9 @@ export async function requireUser(request: Request): Promise<AuthResult> {
       ok: false,
       status: 401,
       code: "UNAUTHENTICATED",
-      message: "Please log in to continue.",
+      // FR-first: no session means no stored preference, so the product default
+      // (FR) applies — never a hard-coded English sentence.
+      message: validationMessage("auth.err.loginRequired", DEFAULT_LANG),
     };
   }
   return { ok: true, user };
@@ -35,7 +39,7 @@ export async function requireAdmin(request: Request): Promise<AuthResult> {
       ok: false,
       status: 403,
       code: "FORBIDDEN",
-      message: "You do not have permission to do this.",
+      message: validationMessage("auth.err.forbidden", langFor(base.user.preferredLanguage)),
     };
   }
   return base;

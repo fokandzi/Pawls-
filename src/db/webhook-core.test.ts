@@ -395,7 +395,10 @@ describe("Security Finding #9: booking payment reconciliation", () => {
 
 describe("Security Finding #9: fail-closed secret handling + entitlements", () => {
   test("missing webhook secret in prod -> FAIL CLOSED (500 + alert), NOT 200", async () => {
+    // The secret path is only reachable while the payments kill switch is ON.
+    process.env.PAWLS_PAYMENTS_ENABLED = "1";
     const res = await handleStripeWebhookRequest(new Request("http://localhost/api/webhooks/stripe", { method: "POST" }), { isProd: true, secret: "" });
+    delete process.env.PAWLS_PAYMENTS_ENABLED;
     expect(res.status).toBe(500);
     const body = (await res.json()) as { code?: string };
     expect(body.code).toBe("WEBHOOK_SECRET_MISSING");
@@ -404,7 +407,9 @@ describe("Security Finding #9: fail-closed secret handling + entitlements", () =
   });
 
   test("missing webhook secret in dev/test -> 200 warn, no mutation", async () => {
+    process.env.PAWLS_PAYMENTS_ENABLED = "1";
     const res = await handleStripeWebhookRequest(new Request("http://localhost/api/webhooks/stripe", { method: "POST" }), { isProd: false, secret: "" });
+    delete process.env.PAWLS_PAYMENTS_ENABLED;
     expect(res.status).toBe(200);
     const body = await res.json();
     expect((body as { received?: boolean }).received).toBe(true);

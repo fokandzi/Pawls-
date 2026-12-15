@@ -1,0 +1,84 @@
+PASS [f1] register test — HTTP 200, user row #352 is_test=true, FR copy=true :: "Compte créé, mais aucun email envoyé — Pawls 🐾 Pawls Compte créé, mais aucun email envoyé Votre compte Pawls a bien été créé pour e2e-1212-mxne31tg.a@pawls.tes"
+PASS [f1] register test — HTTP 200, user row #353 is_test=true, FR copy=true :: "Compte créé, mais aucun email envoyé — Pawls 🐾 Pawls Compte créé, mais aucun email envoyé Votre compte Pawls a bien été créé pour e2e-1212-mxne31tg.b@pawls.tes"
+PASS [f1] register test — HTTP 200, user row #354 is_test=true, FR copy=true :: "Compte créé, mais aucun email envoyé — Pawls 🐾 Pawls Compte créé, mais aucun email envoyé Votre compte Pawls a bien été créé pour e2e-1212-mxne31tg.admin@pawls"
+PASS [f1] register test — HTTP 200, user row #355 is_test=true, FR copy=true :: "Compte créé, mais aucun email envoyé — Pawls 🐾 Pawls Compte créé, mais aucun email envoyé Votre compte Pawls a bien été créé pour e2e-1212-mxne31tg.provider@pa"
+PASS [f1] register test — HTTP 200, user row #356 is_test=true, FR copy=true :: "Compte créé, mais aucun email envoyé — Pawls 🐾 Pawls Compte créé, mais aucun email envoyé Votre compte Pawls a bien été créé pour e2e-1212-mxne31tg.d@pawls.tes"
+PASS [f1] session established for B — HTTP 302 -> /match
+PASS [f1] session established for admin — HTTP 302 -> /match
+PASS [f1] session established for provider — HTTP 302 -> /match
+PASS [f1] duplicate email re-registration is honest — HTTP 200 :: "Un compte existe déjà — Pawls 🐾 Pawls Un compte existe déjà Un compte Pawls existe déjà pour e2e-1212-mxne31tg.a@pawls.test et son adresse email n&#39;est pas encore vérifiée. Aucun email n&#39;a été"
+PASS [f1] inscription mineur refusée (18 ans minimum) — HTTP 400, users row=0, FR copy=true :: "Créez votre compte Pawls — Pawls 🐾 Pawls Créez votre compte Pawls Âge minimum : 18 ans Pawls est réservé aux personnes majeures (18 ans et plus). Votre nom Adresse email Votre date de naissance Vous "
+FAIL [f2] mail_log row + FR subject, token redacted at rest — mail_log#419 status=test subject="Confirmez votre compte Pawls / Verify your Pawls account" stored-body="TO: e2e-1212-mxne31tg.a@pawls.test SUBJECT: Confirmez votre compte Pawls / Verify your Pawls account TEXT: Bienvenue sur"
+PASS [f2] raw verify link readable from server stdout (dev links) — PAWLS_DEV_MAIL_LINKS=1 link found for this recipient
+PASS [f2] verification token activates the account — HTTP 302 -> /match/create?verified=1, email_verified=true
+PASS [f2] B verified via its own token (flow 7 prerequisite) — HTTP 302 -> /match/create?verified=1, email_verified=true
+FAIL [f2] email DELIVERY to a real inbox — NOT PROVEN — no RESEND_API_KEY here; the app says "aucun email envoyé" and only logs TEST MODE
+PASS [f3] valid credentials establish a session — HTTP 302 -> /match, /auth/me user #352
+PASS [f3] wrong password rejected — HTTP 401
+PASS [f3] anonymous session has no user — user=null
+PASS [f4] reset request accepted + reset mail composed — HTTP 200, mail_log#424 subject="Réinitialisez votre mot de passe Pawls / Reset your Pawls password" token=from server stdout (dev link)
+PASS [f4] reset token applied — HTTP 302 -> /login?reset=1
+PASS [f4] login with the NEW password — HTTP 302 -> /match
+PASS [f4] OLD password rejected after reset — HTTP 401
+PASS [f4] reset token is single-use — HTTP 404
+PASS [f3] login lockout engages on the 6th attempt — fresh bucket, statuses 401,401,401,401,401,429 — first 429 at attempt 6 (expected 6)
+PASS [f5] dog row for Pixel resolved by user_id — user #352 -> dog_profiles#227 dog_name="Pixel"
+PASS [f5] dog profile created + persisted — HTTP 302 -> /match, dog_profiles#227 dog_name="Pixel" breed="Berger australien" location="Paris 11e"
+PASS [f5] edit persisted and re-read — edit HTTP 200, re-read dog_name="Pixel-Édité" bio="Bio modifiée par le test E2E."
+PASS [f5] validation error shown on bad input — HTTP 400 message="Profil du chien incomplet — Pawls 🐾 Pawls Profil du chien incomplet Merci de compléter les champs obligatoires : Nom du" french=true
+PASS [f5] creating a dog requires a session — HTTP 302 -> /login?next=/match/create
+PASS [f7] dog row for Nala resolved by user_id — user #353 -> dog_profiles#228 dog_name="Nala"
+PASS [f9] dog row for Rex resolved by user_id — user #355 -> dog_profiles#229 dog_name="Rex"
+PASS [f6] photo upload behaviour recorded (not silently dropped) — HTTP 503 — verbatim: {"ok":false,"error":"UPLOAD_FAILED","message":"Le téléversement de photos n'est pas encore activé ici : votre photo n'a PAS été enregistrée et la photo actuelle de votre chien est inchangée."}
+PASS [f6] no dead photo URL written — photo_url=null
+PASS [f7] A's discovery feed contains B's dog — HTTP 200 count=17 seesB=true
+PASS [f7] mutual right swipes create a match row — A 200 matchCreated=false; B 200 matchCreated=true; matches row #52
+PASS [f7] both sides see the match — A sees=true, B sees=true
+PASS [f8] conversation opened from a real match — HTTP 200 conversationId=39
+PASS [f8] A→B message delivered — HTTP 200 messageId=51
+PASS [f8] B's unread count is 1 — unreadCount=1 (keys: id,other_user_id,other_dog_id,dog_name,breed,photo_url,location,city,owner_name,last_message,last_message_at,last_sender_user_id,unread_count)
+PASS [f8] B marks read — HTTP 200 readCount=1
+PASS [f8] B→A reply delivered, A unread 1 — reply HTTP 200, A unread=1
+PASS [f8] thread shows both messages in order — HTTP 200 messages=2 :: Bonjour Bruno, on se retrouve au parc ? | Oui ! Demain 10h ?
+PASS [f12] non-admin refused the moderation API — HTTP 403 error=FORBIDDEN
+PASS [f12] non-admin refused the moderation page — HTTP 404 -> 
+PASS [f9] no bookable provider → honest refusal — HTTP 403 PROVIDER_NOT_BOOKABLE / 
+PASS [f9] provider application created (pending) — HTTP 201 providerId=100 approvalStatus=pending
+PASS [f12] admin sees the moderation/approval queue — HTTP 200 rows=33 containsNew=true
+PASS [f9] admin approval transitions the provider — HTTP 200 approvalStatus=approved
+PASS [f9] provider sets availability — HTTP 200 windows=[{"day_of_week":2,"start_time":"09:00","end_time":"18:00"}]
+FAIL [f9] customer sees a real free slot — HTTP 403 slot=undefined
+FAIL [f9] booking row really exists — HTTP 403 booking#undefined status=undefined customer=#undefined
+FAIL [f9] booking appears in the customer's own list — HTTP 200 count=0
+PASS [f9] no payment path on the booking surface — HTTP 200 payment words on page: paiement
+PASS [f10] A cannot edit B's dog — HTTP 404 dog not found or not owned by you; B's dog_name still "Nala"
+PASS [f10] A cannot delete B's dog — HTTP 404; row present=true
+PASS [f10] A cannot read B's private conversation — HTTP 404 Not found
+PASS [f10] A cannot post into B's private conversation — HTTP 404 Not found
+PASS [f10] A cannot mark B's conversation read — HTTP 404
+FAIL [f10] B cannot read A's booking by id — HTTP 404 NOT_FOUND
+PASS [f10] B cannot cancel A's booking — HTTP 404; booking status still "undefined"
+PASS [f10] anonymous cannot list conversations — HTTP 401
+PASS [f10] anonymous cannot post a message — HTTP 401
+PASS [f10] forged sender id ignored (server identity wins) — HTTP 200 stored sender_user_id=#352 (A=#352)
+PASS [f11] deletion refuses a mismatched email — HTTP 400
+PASS [f11] account and dependants are gone — HTTP 302 -> /?deleted=1; users=0 email_tokens=0 sessions=0
+PASS [f11] deleted account's session is dead — /auth/me user=null
+PASS [f12] admin reads the moderation queue — HTTP 200 reports=0
+PASS [f12] admin reads the audit log — HTTP 200 rows=200
+PASS [f12] admin moderation page renders — HTTP 200 :: "Moderation — Pawls Match Élevage Services Adoption Communauté Lieux Viral Inviter Paramètres Plus File de modération 0 o"
+PASS [f14] every page declares FR as its language — pages checked: /, /login, /register, /match, /match/create, /book, /plus, /venues, /settings
+PASS [f14] no [object Promise] anywhere — none
+PASS [f14] no untranslated i18n keys — none
+PASS [f14] no English UI strings in FR default — none
+FAIL [f15] createMembershipCheckout refuses at the API — HTTP 500 code=undefined body={"status":500,"unhandled":true,"message":"HTTPError"}
+PASS [f15] /api/stripe-webhook is fail-closed — HTTP 501 {"error":"deprecated_endpoint","message":"This webhook endpoint is retired. Deliver Stripe events to /api/webhooks/strip
+FAIL [f15] the real Stripe webhook refuses without a valid signature — HTTP 503 {"error":"Paiements bientôt disponibles","code":"PAYMENTS_DISABLED"}
+PASS [f15] no subscription row created — subscriptions rows=12 (unchanged by these calls)
+PASS [f15] no checkout is offered in the UI — HTTP 200
+PASS [f16] no PostHog script or init in the served HTML — posthog mention=false init=false
+FAIL [f16] no tracker initialised from the client bundle — 6 assets scanned; hits: /assets/index-CIG209Nk.js,/assets/index-CIG209Nk.js,/assets/index-CIG209Nk.js,/assets/index-CIG209Nk.js
+PASS [f16] no analytics endpoint exists to receive consent — HTTP 404
+
+72/81 checks passed
+flows with a failure: 2,9,10,15,16

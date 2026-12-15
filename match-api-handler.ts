@@ -20,6 +20,7 @@
  */
 import { getSessionUser } from "./src/lib/auth/session";
 import { assertSameOrigin } from "./src/lib/auth/csrf";
+import { rateLimit } from "./src/lib/auth/rate-limit";
 import { sql } from "./src/db";
 import {
   discoveryCandidates,
@@ -36,8 +37,11 @@ import {
   conversationView,
   sendMessage,
   markConversationRead,
+  isConversationParticipant,
 } from "./src/lib/message-core";
 import { handleDogPhotoRequest } from "./src/lib/dog-photo-route";
+import { langFor, validationMessage } from "./src/lib/i18n/validation";
+import type { Lang } from "./src/lib/i18n";
 
 const NO_STORE = "no-store, max-age=0, must-revalidate";
 
@@ -50,6 +54,36 @@ function json(body: unknown, status = 200): Response {
 
 function badJson(message: string, status = 400): Response {
   return json({ ok: false, error: message }, status);
+}
+
+/**
+ * Validation failure on submitted input, rendered FRENCH-FIRST.
+ *
+ * `error` is a stable machine code (dictionary key) for clients to branch on;
+ * `message` is the dictionary copy in the signed-in user's language (FR by
+ * default) — that is the string the Match UI displays, so a French user never
+ * gets an English sentence back from a form. Before 2026-12-13 these were
+ * hard-coded English sentences naming the missing field.
+ */
+function badInput(key: string, lang: Lang, status = 400): Response {
+  return json({ ok: false, error: key, message: validationMessage(key, lang) }, status);
+}
+
+function rateLimited(retryAfterSeconds: number): Response {
+  // Batch F1: the 429 body carries FR-first copy (like booking-api-handler's
+  // coreError) so no client has to invent the message, and the FR UI never
+  // falls back to an English sentence.
+  const res = json(
+    {
+      ok: false,
+      error: "RATE_LIMITED",
+      message: "Too many requests — please try again later.",
+      messageFr: "Trop de demandes en peu de temps — réessayez dans un instant.",
+    },
+    429,
+  );
+  res.headers.set("Retry-After", String(retryAfterSeconds));
+  return res;
 }
 
 /** Read a JSON or form-encoded body into a plain object. */
@@ -91,6 +125,8 @@ export async function handleMatchApi(request: Request): Promise<Response> {
 
   const sessionUser = await getSessionUser(request).catch(() => null);
   const authed = !!sessionUser;
+  // Language for every validation message this request can render back.
+  const lang: Lang = langFor(sessionUser?.preferredLanguage);
 
   switch (pathname) {
     case "/api/match/mine": {
@@ -124,7 +160,7 @@ export async function handleMatchApi(request: Request): Promise<Response> {
     }
 
     case "/api/match/discovery": {
-      if (!sessionUser) return json({ error: "UNAUTHENTICATED", message: "Please log in to continue." }, 401);
+      if (!sessionUser) return json({ error: "UNAUTHENTICATED", message: validationMessage("auth.err.loginRequired", lang) }, 401);
       try {
         const [isTestRows] = await sql()`SELECT is_test FROM users WHERE id = ${sessionUser.id}`;
         const isTest = !!((isTestRows as any)?.is_test);
@@ -132,12 +168,12 @@ export async function handleMatchApi(request: Request): Promise<Response> {
         return json({ dogs, count: dogs.length });
       } catch (err) {
         console.error("[match-api] discovery failed", err);
-        return json({ error: "DB_UNAVAILABLE", message: "We couldn't load the discovery feed right now. Please try again in a moment." }, 503);
+        return json({ error: "DB_UNAVAILABLE", message: validationMessage("match.err.discoveryUnavailable", lang) }, 503);
       }
     }
 
     case "/api/match/matches": {
-      if (!sessionUser) return json({ error: "UNAUTHENTICATED", message: "Please log in to continue." }, 401);
+      if (!sessionUser) return json({ error: "UNAUTHENTICATED", message: validationMessage("auth.err.loginRequired", lang) }, 401);
       try {
         const [isTestRows] = await sql()`SELECT is_test FROM users WHERE id = ${sessionUser.id}`;
         const isTest = !!((isTestRows as any)?.is_test);
@@ -145,7 +181,7 @@ export async function handleMatchApi(request: Request): Promise<Response> {
         return json({ matches });
       } catch (err) {
         console.error("[match-api] matches failed", err);
-        return json({ error: "DB_UNAVAILABLE", message: "We couldn't load your matches right now. Please try again in a moment." }, 503);
+        return json({ error: "DB_UNAVAILABLE", message: validationMessage("match.err.matchesUnavailable", lang) }, 503);
       }
     }
 
@@ -153,11 +189,11 @@ export async function handleMatchApi(request: Request): Promise<Response> {
       if (request.method !== "POST") return badJson("POST required", 405);
       const csrf = assertSameOrigin(request);
       if (!csrf.ok) return json({ ok: false, error: csrf.error }, 403);
-      if (!sessionUser) return json({ ok: false, error: "UNAUTHENTICATED", message: "Please log in to continue." }, 401);
+      if (!sessionUser) return json({ ok: false, error: "UNAUTHENTICATED", message: validationMessage("auth.err.loginRequired", lang) }, 401);
       const body = await readBody(request);
       const targetDogId = num(body.targetDogId ?? body.target);
       const direction = String(body.direction ?? "").trim();
-      if (targetDogId === null) return badJson("targetDogId is required");
+      if (targetDogId === null) return badInput("match.err.targetDogIdRequired", lang);
       try {
         const [isTestRows] = await sql()`SELECT is_test FROM users WHERE id = ${sessionUser.id}`;
         const isTest = !!((isTestRows as any)?.is_test);
@@ -166,7 +202,7 @@ export async function handleMatchApi(request: Request): Promise<Response> {
         return json({ ok: true, matchCreated: result.matchCreated, matchId: result.matchId, duplicate: result.duplicate });
       } catch (err) {
         console.error("[match-api] swipe failed", err);
-        return json({ ok: false, error: "DB_UNAVAILABLE", message: "We couldn't record your swipe right now." }, 503);
+        return json({ ok: false, error: "DB_UNAVAILABLE", message: validationMessage("match.err.swipeUnavailable", lang) }, 503);
       }
     }
 
@@ -184,10 +220,10 @@ export async function handleMatchApi(request: Request): Promise<Response> {
       if (request.method !== "POST") return badJson("POST required", 405);
       const csrf = assertSameOrigin(request);
       if (!csrf.ok) return json({ ok: false, error: csrf.error }, 403);
-      if (!sessionUser) return json({ ok: false, error: "UNAUTHENTICATED", message: "Please log in to continue." }, 401);
+      if (!sessionUser) return json({ ok: false, error: "UNAUTHENTICATED", message: validationMessage("auth.err.loginRequired", lang) }, 401);
       const body = await readBody(request);
       const dogId = num(body.dogId);
-      if (dogId === null) return badJson("dogId is required");
+      if (dogId === null) return badInput("match.err.dogIdRequired", lang);
       try {
         const result = await editDog(sessionUser.id, dogId, body);
         if (!result.ok) return json({ ok: false, error: result.error }, result.status);
@@ -196,7 +232,7 @@ export async function handleMatchApi(request: Request): Promise<Response> {
         return json({ ok: true });
       } catch (err) {
         console.error("[match-api] dog edit failed", err);
-        return json({ ok: false, error: "DB_UNAVAILABLE", message: "We couldn't save your changes right now." }, 503);
+        return json({ ok: false, error: "DB_UNAVAILABLE", message: validationMessage("match.err.saveUnavailable", lang) }, 503);
       }
     }
 
@@ -204,11 +240,11 @@ export async function handleMatchApi(request: Request): Promise<Response> {
       if (request.method !== "POST") return badJson("POST required", 405);
       const csrf = assertSameOrigin(request);
       if (!csrf.ok) return json({ ok: false, error: csrf.error }, 403);
-      if (!sessionUser) return json({ ok: false, error: "UNAUTHENTICATED", message: "Please log in to continue." }, 401);
+      if (!sessionUser) return json({ ok: false, error: "UNAUTHENTICATED", message: validationMessage("auth.err.loginRequired", lang) }, 401);
       const body = await readBody(request);
       const dogId = num(body.dogId);
-      if (dogId === null) return badJson("dogId is required");
-      if (String(body.confirm ?? "") !== "1") return badJson("confirmation required");
+      if (dogId === null) return badInput("match.err.dogIdRequired", lang);
+      if (String(body.confirm ?? "") !== "1") return badInput("match.err.confirmRequired", lang);
       try {
         const result = await deleteDog(sessionUser.id, dogId);
         if (!result.ok) return json({ ok: false, error: result.error }, result.status);
@@ -217,7 +253,7 @@ export async function handleMatchApi(request: Request): Promise<Response> {
         return json({ ok: true });
       } catch (err) {
         console.error("[match-api] dog delete failed", err);
-        return json({ ok: false, error: "DB_UNAVAILABLE", message: "We couldn't delete this profile right now." }, 503);
+        return json({ ok: false, error: "DB_UNAVAILABLE", message: validationMessage("match.err.deleteUnavailable", lang) }, 503);
       }
     }
 
@@ -225,18 +261,18 @@ export async function handleMatchApi(request: Request): Promise<Response> {
       if (request.method !== "POST") return badJson("POST required", 405);
       const csrf = assertSameOrigin(request);
       if (!csrf.ok) return json({ ok: false, error: csrf.error }, 403);
-      if (!sessionUser) return json({ ok: false, error: "UNAUTHENTICATED", message: "Please log in to continue." }, 401);
+      if (!sessionUser) return json({ ok: false, error: "UNAUTHENTICATED", message: validationMessage("auth.err.loginRequired", lang) }, 401);
       const body = await readBody(request);
-      const lang = String(body.lang ?? "").trim();
+      const requestedLang = String(body.lang ?? "").trim();
       try {
-        const ok = await setUserLanguage(sessionUser.id, lang);
-        if (!ok) return badJson("lang must be 'fr' or 'en'");
+        const ok = await setUserLanguage(sessionUser.id, requestedLang);
+        if (!ok) return badInput("match.err.langInvalid", lang);
         const next = String(body.next ?? "").trim();
         if (next && (next.startsWith("/") || next.startsWith("http://localhost:3000") || next.startsWith("https://pawls.club"))) {
           const target = next.startsWith("http") ? new URL(next).pathname + new URL(next).search : next;
           return new Response(null, { status: 302, headers: { Location: target, "Cache-Control": NO_STORE } });
         }
-        return json({ ok: true, lang });
+        return json({ ok: true, lang: requestedLang });
       } catch (err) {
         console.error("[match-api] lang failed", err);
         return json({ ok: false, error: "DB_UNAVAILABLE" }, 503);
@@ -246,7 +282,7 @@ export async function handleMatchApi(request: Request): Promise<Response> {
     // ── Messaging: conversation list (GET only; never mutates) ───────────
     case "/api/match/conversations": {
       if (request.method !== "GET") return badJson("GET required", 405);
-      if (!sessionUser) return json({ error: "UNAUTHENTICATED", message: "Please log in to continue." }, 401);
+      if (!sessionUser) return json({ error: "UNAUTHENTICATED", message: validationMessage("auth.err.loginRequired", lang) }, 401);
       try {
         const [isTestRows] = await sql()`SELECT is_test FROM users WHERE id = ${sessionUser.id}`;
         const isTest = !!((isTestRows as any)?.is_test);
@@ -254,7 +290,7 @@ export async function handleMatchApi(request: Request): Promise<Response> {
         return json({ conversations });
       } catch (err) {
         console.error("[match-api] conversations failed", err);
-        return json({ error: "DB_UNAVAILABLE", message: "We couldn't load your conversations right now. Please try again in a moment." }, 503);
+        return json({ error: "DB_UNAVAILABLE", message: validationMessage("match.err.conversationsUnavailable", lang) }, 503);
       }
     }
 
@@ -263,10 +299,12 @@ export async function handleMatchApi(request: Request): Promise<Response> {
       if (request.method !== "POST") return badJson("POST required", 405);
       const csrf = assertSameOrigin(request);
       if (!csrf.ok) return json({ ok: false, error: csrf.error }, 403);
-      if (!sessionUser) return json({ ok: false, error: "UNAUTHENTICATED", message: "Please log in to continue." }, 401);
+      if (!sessionUser) return json({ ok: false, error: "UNAUTHENTICATED", message: validationMessage("auth.err.loginRequired", lang) }, 401);
+      const startLimit = await rateLimit("conversation-start", `u${sessionUser.id}`);
+      if (startLimit.limited) return rateLimited(startLimit.retryAfterSeconds);
       const body = await readBody(request);
       const otherUserId = num(body.otherUserId ?? body.userId);
-      if (otherUserId === null) return badJson("otherUserId is required");
+      if (otherUserId === null) return badInput("match.err.otherUserIdRequired", lang);
       try {
         const [isTestRows] = await sql()`SELECT is_test FROM users WHERE id = ${sessionUser.id}`;
         const isTest = !!((isTestRows as any)?.is_test);
@@ -275,7 +313,7 @@ export async function handleMatchApi(request: Request): Promise<Response> {
         return json({ ok: true, conversationId: result.conversationId });
       } catch (err) {
         console.error("[match-api] conversation start failed", err);
-        return json({ ok: false, error: "DB_UNAVAILABLE", message: "We couldn't start this conversation right now." }, 503);
+        return json({ ok: false, error: "DB_UNAVAILABLE", message: validationMessage("match.err.conversationStartUnavailable", lang) }, 503);
       }
     }
 
@@ -289,7 +327,7 @@ export async function handleMatchApi(request: Request): Promise<Response> {
         : null;
 
       if (conversationId === null) return badJson("Not found", 404);
-      if (!sessionUser) return json({ error: "UNAUTHENTICATED", message: "Please log in to continue." }, 401);
+      if (!sessionUser) return json({ error: "UNAUTHENTICATED", message: validationMessage("auth.err.loginRequired", lang) }, 401);
 
       try {
         const [isTestRows] = await sql()`SELECT is_test FROM users WHERE id = ${sessionUser.id}`;
@@ -298,13 +336,29 @@ export async function handleMatchApi(request: Request): Promise<Response> {
 
         if (convMatch && request.method === "GET") {
           const view = await conversationView(sessionUser.id, conversationId);
-          if (!view) return json({ error: "NOT_FOUND", message: "Conversation not found." }, 404);
+          if (!view) return json({ error: "NOT_FOUND", message: validationMessage("match.err.conversationNotFound", lang) }, 404);
           return json(view);
         }
 
         if (msgMatch && request.method === "POST") {
           const csrf = assertSameOrigin(request);
           if (!csrf.ok) return json({ ok: false, error: csrf.error }, 403);
+          // QUOTA POLICY (batch F1): the send budget is charged ONLY for a
+          // conversation the caller can actually see. Until now rateLimit() ran
+          // first and the membership/not-found gate lived inside sendMessage(),
+          // so every request answered "not found" still consumed one send — a
+          // caller could burn a user's bucket with 404s, and the stored counter
+          // stopped meaning "messages this user was allowed to send".
+          // Abuse tradeoff: the precheck is ONE indexed SELECT on
+          // conversation_participants, taken after the session and CSRF checks,
+          // so a 404 flood costs exactly what a GET on the same path already
+          // costs — no new unbounded work per request, and the limiter still
+          // refuses the (limit+1)th authorised send for the rest of the window.
+          if (!(await isConversationParticipant(conversationId, sessionUser.id))) {
+            return json({ error: "NOT_FOUND", message: validationMessage("match.err.conversationNotFound", lang) }, 404);
+          }
+          const sendLimit = await rateLimit("message-send", `u${sessionUser.id}`);
+          if (sendLimit.limited) return rateLimited(sendLimit.retryAfterSeconds);
           const body = await readBody(request);
           const result = await sendMessage(sessionUser.id, conversationId, body.body, body.senderProfileId);
           if (!result.ok) return json({ ok: false, error: result.error }, result.status);
@@ -322,7 +376,7 @@ export async function handleMatchApi(request: Request): Promise<Response> {
         return badJson("Method not allowed", 405);
       } catch (err) {
         console.error("[match-api] conversation request failed", err);
-        return json({ error: "DB_UNAVAILABLE", message: "We couldn't process this request right now." }, 503);
+        return json({ error: "DB_UNAVAILABLE", message: validationMessage("match.err.requestUnavailable", lang) }, 503);
       }
     }
   }
