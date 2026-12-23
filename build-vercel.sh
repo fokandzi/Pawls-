@@ -36,8 +36,12 @@ bun build vercel-entry.ts --target node \
 cat > .vercel/output/functions/render.func/.vc-config.json <<'JSON'
 { "runtime": "nodejs22.x", "handler": "index.mjs", "launcherType": "Nodejs", "supportsResponseStreaming": true }
 JSON
+# crons: daily mail_log retention sweep. Vercel calls the path with
+# `Authorization: Bearer $CRON_SECRET`; the handler is fail-closed while
+# CRON_SECRET is unset. The sweep also runs hourly inside sendMail, so this
+# schedule is a backstop, not the only trigger.
 cat > .vercel/output/config.json <<'JSON'
-{ "version": 3, "routes": [ { "handle": "filesystem" }, { "src": "/(.*)", "dest": "/render" } ] }
+{ "version": 3, "routes": [ { "handle": "filesystem" }, { "src": "/(.*)", "dest": "/render" } ], "crons": [ { "path": "/api/cron/purge-mail-log", "schedule": "0 3 * * *" } ] }
 JSON
 
 echo "done -> .vercel/output ready for: bunx vercel deploy --prebuilt"
