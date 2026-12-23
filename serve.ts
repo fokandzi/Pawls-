@@ -18,6 +18,7 @@ import { handleMatchCreatePost } from "./dog-profile-handler.ts";
 import { handleMatchApi } from "./match-api-handler.ts";
 import { handleSafetyApi } from "./safety-api-handler.ts";
 import { handleWaitlistPost } from "./waitlist-handler.ts";
+import { handleCron } from "./src/cron-handler.ts";
 
 // Pinned, NOT read from the environment. The published preview URL
 // (<label>.<PUBLIC_SITE_DOMAIN>) is reverse-proxied to 0.0.0.0:3000 inside the
@@ -66,6 +67,11 @@ for (let attempt = 1; ; attempt++) {
           return handleAuthPost(req);
         }
 
+
+        // Scheduled triggers (/api/cron/*) — handled pre-SSR, fail-closed.
+        if (pathname.startsWith("/api/cron/")) {
+          return handleCron(req);
+        }
 
         // Native POST /match/create — dog profile form posts here. Handled
         // before the SSR handler, same as POST /register.

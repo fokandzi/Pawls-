@@ -13,7 +13,7 @@ import {
 } from "./lib/auth/session";
 import { rateLimit, clientIp } from "./lib/auth/rate-limit";
 import { assertSameOrigin } from "./lib/auth/csrf";
-import { sendMail, verificationEmail, passwordResetEmail, emailDeliveryMode } from "./lib/auth/mailer";
+import { sendMail, verificationEmail, passwordResetEmail } from "./lib/auth/mailer";
 import { requireUser } from "./lib/auth/authz";
 import { deleteUserAccount } from "./lib/auth/deletion";
 import { verifyAttributionToken } from "./lib/attribution";
@@ -143,12 +143,9 @@ export async function handleRegisterPost(request: Request): Promise<Response> {
       await sql()`DELETE FROM users WHERE id = ${userId}`;
       return htmlPage("Email unavailable", "<p>We couldn't send your verification email right now. Please try again in a few minutes.</p>", 503);
     }
-    const modeNote = mail.mode === "test"
-      ? `<p style="color:#b45309;font-weight:600">Test mode: the verification email was logged to the server console and mail_log — it was NOT sent.</p>`
-      : "";
     return htmlPage(
       "Check your email",
-      `<p>We sent a verification link to <strong>${escapeHtml(email)}</strong>. Click it to activate your account (valid for 24 hours).</p>${modeNote}<p><a href="/verify-email" style="color:#C95D43">Have a link? Verify here</a></p>`,
+      `<p>We sent a verification link to <strong>${escapeHtml(email)}</strong>. Click it to activate your account (valid for 24 hours).</p><p><a href="/verify-email" style="color:#C95D43">Have a link? Verify here</a></p>`,
       200,
     );
   } catch (err: any) {
@@ -256,7 +253,6 @@ async function handlePasswordResetRequest(request: Request): Promise<Response> {
     await ensureAuthTables();
     const rows = await sql()`SELECT id FROM users WHERE lower(email) = lower(${email}) LIMIT 1`;
     const user = rows[0] as any;
-    const mode = emailDeliveryMode();
     if (user) {
       const token = randomBytes(32).toString("base64url");
       await sql()`INSERT INTO email_tokens (user_id, kind, token_hash, expires_at)
@@ -269,10 +265,7 @@ async function handlePasswordResetRequest(request: Request): Promise<Response> {
     } else {
       console.log(`[auth] password reset requested for unknown email (no email sent): ${email}`);
     }
-    const modeNote = mode === "test"
-      ? `<p style="color:#b45309;font-weight:600">Test mode: the reset email was logged to the server console and mail_log — it was NOT sent.</p>`
-      : "";
-    return htmlPage("Check your email", `<p>If an account exists for <strong>${escapeHtml(email)}</strong>, we've sent a reset link (valid for 1 hour).</p>${modeNote}`, 200);
+    return htmlPage("Check your email", `<p>If an account exists for <strong>${escapeHtml(email)}</strong>, we've sent a reset link (valid for 1 hour).</p>`, 200);
   } catch (err) {
     console.error("[auth] reset-request failed", err);
     return htmlPage("Something went wrong", "<p>We couldn't process this request right now. Please try again in a moment.</p>", 500);

@@ -17,6 +17,7 @@ import { handleMatchCreatePost } from "./dog-profile-handler.ts";
 import { handleMatchApi } from "./match-api-handler.ts";
 import { handleSafetyApi } from "./safety-api-handler.ts";
 import { handleWaitlistPost } from "./waitlist-handler.ts";
+import { handleCron } from "./src/cron-handler.ts";
 
 const fetchHandler = handler as {
   fetch: (request: Request) => Response | Promise<Response>;
@@ -75,6 +76,23 @@ export default async function vercelHandler(
       registerRes.headers.forEach((value, key) => res.setHeader(key, value));
       if (registerRes.body) {
         const reader = registerRes.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          res.write(value);
+        }
+      }
+      res.end();
+      return;
+    }
+
+    // Scheduled triggers (/api/cron/*) — handled pre-SSR, fail-closed.
+    if (new URL(request.url).pathname.startsWith("/api/cron/")) {
+      const cronRes = await handleCron(request);
+      res.statusCode = cronRes.status;
+      cronRes.headers.forEach((value, key) => res.setHeader(key, value));
+      if (cronRes.body) {
+        const reader = cronRes.body.getReader();
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;
