@@ -1,35 +1,76 @@
 /**
- * Transactional mailer — Resend adapter with an honest TEST/DEV mode.
+ * Transactional mailer — Resend adapter, fail-closed, redacted.
  *
- * Mode determination:
- *   - PROD mode:  RESEND_API_KEY is set → the message is really sent through
- *                 the Resend REST API (POST https://api.resend.com/emails).
- *   - TEST mode:  no key configured (dev, CI, and any environment where the
- *                 owner has not added the secret yet). Emails are NEVER sent —
- *                 the content is logged to the server console and appended to
- *                 mail_log with mode='test'. Callers MUST surface this to the
- *                 user ("no email was sent: delivery is not configured here")
- *                 instead of claiming a message went out.
+ * SEC-2026-001: the old "TEST mode" wrote the full message body (verification /
+ * reset links carrying live tokens, plus the recipient address) to the server
+ * console AND to mail_log.body. That is gone:
+ *
+ *   - No body, no link and no token is ever written to the console or to
+ *     mail_log. Only the subject (a static template string) and the delivery
+ *     outcome are logged; mail_log.body stores a fixed redaction marker.
+ *   - Sending is active whenever RESEND_API_KEY is configured. There is no
+ *     silent fallback to a log-only mode.
+ *   - When sending is unavailable (no key, provider error) sendMail returns
+ *     ok:false and callers must fail visibly (controlled 503). A message that
+ *     was not sent is never reported as sent.
  *
  * Every outbound attempt is recorded in mail_log with an honest status:
- *   - test mode  → mode='test',  status='test'   (never claims delivery)
- *   - prod ok    → mode='prod',  status='sent', provider_id=<Resend id>
- *   - prod fail  → mode='prod',  status='failed', error=<provider detail>
+ *   - unconfigured → mode='unconfigured', status='failed' (never sent)
+ *   - prod ok      → mode='prod', status='sent', provider_id=<Resend id>
+ *   - prod fail    → mode='prod', status='failed', error=<static label only>
  *
- * sendMail returns { ok, mode, error? } — it never reports ok:true for prod
- * unless Resend accepted the message. Flows that REQUIRE email treat ok=false
- * (prod failure) as a controlled 503.
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Conflict resolution — fix/mailer-on-launch-line (2026-12-23)
+ *
+ * This file merges the PR #41 mailer fix (93cb9e4) into the launch line
+ * (fd2b649), which already carried e20bcac's mailer work. Each conflicting
+ * hunk and what was chosen:
+ *
+ *  1. Header / console output — TOOK PR #41. e20bcac's "TEST mode" still wrote
+ *     the message body (redacted links only, but the recipient address and
+ *     template text included) to the console, and printed raw links on a dev
+ *     machine via devRawLinksAllowed(). Both are removed: console lines carry
+ *     the static subject and the outcome only, never the recipient, body, link
+ *     or token.
+ *  2. Fail-closed sending — TOOK PR #41. No RESEND_API_KEY no longer returns
+ *     { ok: true, mode: "test" }: it returns { ok: false, mode: "unconfigured" }
+ *     and records the attempt as mode='unconfigured', status='failed'. Callers
+ *     already 503 on ok:false. mailMode() therefore returns "prod" |
+ *     "unconfigured"; the launch line's { ok:true, mode:"test" } branch and its
+ *     "test" mode value are gone.
+ *  3. Result and mail_log row shape — KEPT THE LAUNCH LINE. MailResult keeps the
+ *     sandbox-allowlist "blocked" variant; MailLogEntry keeps status / error /
+ *     provider_id (migration 007) and the legacy 4-column fallback in
+ *     recordMail(). PR #41's separate MailLogRow / writeMailLog() (4 columns,
+ *     mode='failed' for failures) is dropped: a failed prod send is recorded as
+ *     mode='prod', status='failed', which is what the launch-line schema and
+ *     its allowlist test expect. mail_log.body is always MAIL_LOG_REDACTED_BODY.
+ *  4. Sandbox recipient allowlist — KEPT THE LAUNCH LINE
+ *     (PAWLS_MAIL_RECIPIENT_ALLOWLIST): a refused recipient is still blocked
+ *     before any provider call or mail_log row, with the address never logged.
+ *     It runs before the "unconfigured" branch, so the refusal is unchanged.
+ *  5. mail_log retention — KEPT BOTH, GATED. purgeMailLog() is the launch line's
+ *     implementation with PR #41's explicit ::int cast on the interval day
+ *     count. NEW: every purge trigger is gated behind MAIL_LOG_PURGE_ENABLED
+ *     ("1" only, default off) — the opportunistic sweep in sendMail, the cron
+ *     handler (/api/cron/purge-mail-log, hence the Vercel cron) and the CLI
+ *     script. The 264 existing rows are SEC-2026-001 / CNIL evidence and must
+ *     not be swept until the founder turns the switch on.
+ *  6. emailConfigured() / emailDeliveryMode() — KEPT (launch line callers use
+ *     emailConfigured(); it is true only in "prod" mode, i.e. a key is set).
+ * ─────────────────────────────────────────────────────────────────────────────
  */
 import { sql } from "../../db";
-import { redactTokenLinks } from "./email-tokens";
 
 const RESEND_URL = "https://api.resend.com/emails";
 const DEFAULT_FROM = "Pawls <no-reply@pawls.club>";
 
+/** Stored in mail_log.body — deliberately carries no message content. */
+export const MAIL_LOG_REDACTED_BODY = "[redacted — no body, link or token is stored]";
+
 export type MailResult =
-  | { ok: true; mode: "test" }
   | { ok: true; mode: "prod"; id?: string }
-  | { ok: false; mode: "prod"; error: string }
+  | { ok: false; mode: "prod" | "unconfigured"; error: string }
   /** Sandbox allowlist refused this recipient: nothing was sent, nothing stored. */
   | { ok: false; mode: "blocked"; error: string };
 
@@ -39,7 +80,7 @@ export type MailResult =
  * PAWLS_MAIL_RECIPIENT_ALLOWLIST holds a comma-separated list of addresses that
  * may receive mail from this environment (e.g. "qa@pawls.club,owner@example.com").
  *
- *   - unset / empty  → today's behaviour, no restriction.
+ *   - unset / empty  → no restriction.
  *   - set            → a send to any address NOT on the list is REFUSED before
  *                      anything leaves the process: no provider call, no
  *                      mail_log row (that table stores the address), and the
@@ -68,8 +109,13 @@ export function recipientAllowed(to: string): boolean {
   return list.includes(String(to ?? "").trim().toLowerCase());
 }
 
-export function mailMode(): "test" | "prod" {
-  return process.env.RESEND_API_KEY ? "prod" : "test";
+/** True when a provider credential exists, i.e. mail can actually be sent. */
+export function mailConfigured(): boolean {
+  return Boolean(process.env.RESEND_API_KEY?.trim());
+}
+
+export function mailMode(): "prod" | "unconfigured" {
+  return mailConfigured() ? "prod" : "unconfigured";
 }
 
 /** Sender address — RESEND_FROM wins, MAIL_FROM kept as a legacy alias. */
@@ -88,7 +134,7 @@ export interface MailLogEntry {
   to: string;
   subject: string;
   body: string;
-  mode: "test" | "prod";
+  mode: "test" | "prod" | "unconfigured";
   status: "test" | "sent" | "failed";
   error?: string | null;
   providerId?: string | null;
@@ -117,13 +163,16 @@ export function setMailLogSink(sink: MailLogSink | null): void {
  * error / provider_id columns are added by migration 007 and mirrored by
  * ensureAuthTables(); if they are not present yet (fresh DB), fall back to the
  * original column set so the attempt is still recorded honestly.
+ *
+ * Error details are logged by code/name only — a driver message can echo the
+ * row values, and the row is about an email.
  */
 async function recordMail(entry: MailLogEntry): Promise<void> {
   if (mailLogSink) {
     try {
       await mailLogSink(entry);
-    } catch (err) {
-      console.error("[auth-mail] mail_log sink failed (continuing)", err);
+    } catch (err: any) {
+      console.error("[auth-mail] mail_log sink failed (continuing):", err?.code ?? err?.name ?? "error");
     }
     return;
   }
@@ -133,58 +182,57 @@ async function recordMail(entry: MailLogEntry): Promise<void> {
       VALUES (${entry.to}, ${entry.subject}, ${entry.body}, ${entry.mode}, ${entry.status},
               ${entry.error ?? null}, ${entry.providerId ?? null})
     `;
-  } catch (err) {
-    console.error("[auth-mail] mail_log insert with delivery status failed — retrying legacy shape", err);
+  } catch (err: any) {
+    console.error(
+      "[auth-mail] mail_log insert with delivery status failed — retrying legacy shape:",
+      err?.code ?? err?.name ?? "error",
+    );
     try {
       await sql()`
         INSERT INTO mail_log ("to", subject, body, mode)
         VALUES (${entry.to}, ${entry.subject}, ${entry.body}, ${entry.mode})
       `;
-    } catch (err2) {
-      console.error("[auth-mail] failed to append mail to mail_log (continuing)", err2);
+    } catch (err2: any) {
+      console.error("[auth-mail] failed to append mail to mail_log (continuing):", err2?.code ?? err2?.name ?? "error");
     }
   }
-}
-
-/**
- * Raw verify/reset links may be printed to the console only on a developer's
- * own machine (opt-in, never on Vercel, never with NODE_ENV=production). Every
- * other log line and every mail_log row carries the redacted body: a stored or
- * logged link is a working login/reset credential.
- */
-function devRawLinksAllowed(): boolean {
-  return (
-    process.env.PAWLS_DEV_MAIL_LINKS === "1" &&
-    process.env.NODE_ENV !== "production" &&
-    !process.env.VERCEL_ENV
-  );
 }
 
 /**
  * mail_log retention policy (2026-11-27).
  *
  * mail_log exists to answer "did we try to send this, and did it work?" for
- * support and incident work. It is NOT an archive: bodies, addresses and
- * provider ids have no business sitting there forever. Rows older than
- * MAIL_LOG_RETENTION_DAYS are deleted — opportunistically once an hour from a
- * sending process (see maybePurgeMailLog) and on demand via
- * scripts/security/purge-mail-log.ts, which is what a scheduled job should run.
+ * support and incident work. It is NOT an archive. Rows older than
+ * MAIL_LOG_RETENTION_DAYS may be deleted — but ONLY when MAIL_LOG_PURGE_ENABLED
+ * is explicitly "1" in this environment. Default: off. The 264 rows written
+ * before the SEC-2026-001 fix are evidence for the CNIL dossier and must stay
+ * until the founder decides otherwise.
  */
 export const MAIL_LOG_RETENTION_DAYS = 30;
 
-/** Delete mail_log rows older than `retentionDays`. Idempotent; returns the count. */
+/** True only when this environment has explicitly opted in to deleting rows. */
+export function mailLogPurgeEnabled(): boolean {
+  return process.env.MAIL_LOG_PURGE_ENABLED === "1";
+}
+
+/**
+ * Delete mail_log rows older than `retentionDays`. Idempotent; returns the count.
+ * This is the low-level primitive: every trigger that calls it (the sendMail
+ * sweep, the cron handler, the CLI script) is responsible for checking
+ * mailLogPurgeEnabled() first, and all of them do.
+ */
 export async function purgeMailLog(retentionDays = MAIL_LOG_RETENTION_DAYS): Promise<number> {
-  const days = Math.max(1, Math.floor(retentionDays));
+  const days = Math.max(1, Math.floor(Number(retentionDays) || MAIL_LOG_RETENTION_DAYS));
   try {
     const rows = (await sql()`
       DELETE FROM mail_log
-      WHERE created_at < NOW() - make_interval(days => ${days})
+      WHERE created_at < NOW() - make_interval(days => ${days}::int)
       RETURNING id
     `) as unknown as unknown[];
     return rows.length;
-  } catch (err) {
+  } catch (err: any) {
     // A retention sweep must never fail a send.
-    console.error("[auth-mail] mail_log retention sweep failed (continuing)", err);
+    console.error("[auth-mail] mail_log retention sweep failed (continuing):", err?.code ?? err?.name ?? "error");
     return 0;
   }
 }
@@ -192,14 +240,23 @@ export async function purgeMailLog(retentionDays = MAIL_LOG_RETENTION_DAYS): Pro
 let lastMailLogSweep = 0;
 const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
-/** Fire-and-forget retention sweep, at most once per process per hour. */
+/**
+ * Opportunistic retention sweep, at most once per process per hour, called on
+ * every send. Off unless MAIL_LOG_PURGE_ENABLED=1: without it this is a no-op
+ * and no row is ever deleted from a sending process.
+ */
 function maybePurgeMailLog(): void {
-  // A replaced sink means the real table is off-limits (tests, drills).
-  if (mailLogSink) return;
+  if (!mailLogPurgeEnabled()) return;
+  if (mailLogSink) return; // tests / drills: the real table is off-limits
   const now = Date.now();
   if (now - lastMailLogSweep < SWEEP_INTERVAL_MS) return;
   lastMailLogSweep = now;
   void purgeMailLog();
+}
+
+/** Test hook: reset the sweep throttle so the next send sweeps again. */
+export function resetMailLogSweepThrottle(): void {
+  lastMailLogSweep = 0;
 }
 
 export async function sendMail(message: MailMessage): Promise<MailResult> {
@@ -216,31 +273,24 @@ export async function sendMail(message: MailMessage): Promise<MailResult> {
     return { ok: false, mode: "blocked", error: "Recipient not on the sandbox allowlist" };
   }
 
-  const mode = mailMode();
-  if (mode === "test") {
-    const raw = `TO: ${message.to}\nSUBJECT: ${message.subject}\nTEXT:\n${message.text}\nHTML:\n${message.html}`;
-    const body = redactTokenLinks(raw);
-    // Console log must make the test nature unmistakable.
-    console.log(
-      `[auth-mail][TEST MODE — NOT SENT] to=${message.to} subject="${message.subject}"\n${devRawLinksAllowed() ? raw : body}`,
+  // Fail closed and visibly: no key means no delivery, no test-mode body dump.
+  if (!mailConfigured()) {
+    console.error(
+      `[auth-mail][NOT CONFIGURED — NOT SENT] subject="${message.subject}" — RESEND_API_KEY is missing`,
     );
     await recordMail({
       to: message.to,
       subject: message.subject,
-      body,
-      mode: "test",
-      status: "test",
-      error: null,
+      body: MAIL_LOG_REDACTED_BODY,
+      mode: "unconfigured",
+      status: "failed",
+      error: "Email delivery is not configured",
     });
-    return { ok: true, mode: "test" };
+    return { ok: false, mode: "unconfigured", error: "Email delivery is not configured" };
   }
 
-  // PROD mode: actually send via Resend.
   const apiKey = process.env.RESEND_API_KEY;
   const from = mailFrom();
-  const body = redactTokenLinks(
-    `TO: ${message.to}\nFROM: ${from}\nSUBJECT: ${message.subject}\nTEXT:\n${message.text}\nHTML:\n${message.html}`,
-  );
   try {
     const res = await fetch(RESEND_URL, {
       method: "POST",
@@ -257,47 +307,49 @@ export async function sendMail(message: MailMessage): Promise<MailResult> {
       }),
     });
     if (!res.ok) {
-      const detail = (await res.text().catch(() => "")).slice(0, 300);
-      console.error(`[auth-mail][PROD] Resend error ${res.status}: ${detail}`);
+      // Provider error detail may echo addresses/content — keep it out of logs.
+      console.error(`[auth-mail][FAILED] subject="${message.subject}" provider status ${res.status}`);
       const error = `Email provider error (${res.status})`;
       await recordMail({
         to: message.to,
         subject: message.subject,
-        body,
+        body: MAIL_LOG_REDACTED_BODY,
         mode: "prod",
         status: "failed",
-        error: `${error}${detail ? `: ${detail}` : ""}`,
+        error,
       });
       return { ok: false, mode: "prod", error };
     }
     const json = (await res.json().catch(() => ({}))) as { id?: string };
-    console.log(`[auth-mail][PROD] sent to=${message.to} subject="${message.subject}" id=${json.id ?? "n/a"}`);
+    console.log(`[auth-mail][SENT] subject="${message.subject}" id=${json.id ?? "n/a"}`);
     await recordMail({
       to: message.to,
       subject: message.subject,
-      body,
+      body: MAIL_LOG_REDACTED_BODY,
       mode: "prod",
       status: "sent",
       providerId: json.id ?? null,
     });
     return { ok: true, mode: "prod", id: json.id };
   } catch (err: any) {
-    console.error("[auth-mail][PROD] send failed", err);
+    console.error(
+      `[auth-mail][FAILED] subject="${message.subject}" provider unreachable: ${err?.name ?? "error"}`,
+    );
     const error = "Email provider unavailable";
     await recordMail({
       to: message.to,
       subject: message.subject,
-      body,
+      body: MAIL_LOG_REDACTED_BODY,
       mode: "prod",
       status: "failed",
-      error: `${error}: ${String(err?.message ?? err).slice(0, 200)}`,
+      error,
     });
     return { ok: false, mode: "prod", error };
   }
 }
 
 /** True when this environment would actually deliver email (used for copy). */
-export function emailDeliveryMode(): "test" | "prod" {
+export function emailDeliveryMode(): "prod" | "unconfigured" {
   return mailMode();
 }
 

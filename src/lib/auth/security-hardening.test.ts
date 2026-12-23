@@ -134,13 +134,25 @@ describe("email tokens", () => {
   });
 
   test("mail_log never stores a raw verification link", async () => {
+    // Conflict resolution (fix/mailer-on-launch-line): PR #41 removed the
+    // mailer's "test" mode. Without RESEND_API_KEY sendMail now fails closed
+    // (ok:false, mode "unconfigured") and mail_log.body is the fixed redaction
+    // marker — no link, no token, no template text at all.
     const to = email("mail");
     const raw = "RAWTOKENvalue_123-abc";
-    const res = await mailer.sendMail(mailer.verificationEmail(to, raw));
-    expect(res).toEqual({ ok: true, mode: "test" });
-    const [row] = await q`SELECT body FROM mail_log WHERE "to" = ${to}`;
-    expect(String(row.body)).not.toContain(raw);
-    expect(String(row.body)).toContain("token=[redacted]");
+    const savedKey = process.env.RESEND_API_KEY;
+    delete process.env.RESEND_API_KEY;
+    try {
+      const res = await mailer.sendMail(mailer.verificationEmail(to, raw));
+      expect(res.ok).toBe(false);
+      expect(res.mode).toBe("unconfigured");
+      const [row] = await q`SELECT body FROM mail_log WHERE "to" = ${to}`;
+      expect(String(row.body)).not.toContain(raw);
+      expect(String(row.body)).toBe(mailer.MAIL_LOG_REDACTED_BODY);
+    } finally {
+      if (savedKey === undefined) delete process.env.RESEND_API_KEY;
+      else process.env.RESEND_API_KEY = savedKey;
+    }
   });
 
   test("mail_log retention deletes only rows past the policy and is idempotent", async () => {

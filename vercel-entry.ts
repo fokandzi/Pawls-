@@ -22,6 +22,9 @@ import { handleBookingApi } from "./booking-api-handler.ts";
 import { handleWaitlistPost } from "./waitlist-handler.ts";
 import { handleHealthRequest } from "./src/lib/health.ts";
 import { guardPageRequest } from "./src/lib/auth/page-guard.ts";
+// Conflict resolution (fix/mailer-on-launch-line): kept BOTH sides — the launch
+// line's health + page-guard imports and PR #41's cron handler import.
+import { handleCron } from "./src/cron-handler.ts";
 
 const fetchHandler = handler as {
   fetch: (request: Request) => Response | Promise<Response>;
@@ -134,6 +137,23 @@ export default async function vercelHandler(
       registerRes.headers.forEach((value, key) => res.setHeader(key, value));
       if (registerRes.body) {
         const reader = registerRes.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          res.write(value);
+        }
+      }
+      res.end();
+      return;
+    }
+
+    // Scheduled triggers (/api/cron/*) — handled pre-SSR, fail-closed.
+    if (new URL(request.url).pathname.startsWith("/api/cron/")) {
+      const cronRes = await handleCron(request);
+      res.statusCode = cronRes.status;
+      cronRes.headers.forEach((value, key) => res.setHeader(key, value));
+      if (cronRes.body) {
+        const reader = cronRes.body.getReader();
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;

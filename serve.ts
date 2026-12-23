@@ -23,6 +23,9 @@ import { handleBookingApi } from "./booking-api-handler.ts";
 import { handleWaitlistPost } from "./waitlist-handler.ts";
 import { handleHealthRequest } from "./src/lib/health.ts";
 import { guardPageRequest } from "./src/lib/auth/page-guard.ts";
+// Conflict resolution (fix/mailer-on-launch-line): kept BOTH sides — the launch
+// line's health + page-guard imports and PR #41's cron handler import.
+import { handleCron } from "./src/cron-handler.ts";
 
 // Pinned, NOT read from the environment. The published preview URL
 // (<label>.<PUBLIC_SITE_DOMAIN>) is reverse-proxied to 0.0.0.0:3000 inside the
@@ -99,6 +102,11 @@ for (let attempt = 1; ; attempt++) {
           return handleAuthPost(req);
         }
 
+
+        // Scheduled triggers (/api/cron/*) — handled pre-SSR, fail-closed.
+        if (pathname.startsWith("/api/cron/")) {
+          return handleCron(req);
+        }
 
         // Native POST /match/create — dog profile form posts here. Handled
         // before the SSR handler, same as POST /register.
