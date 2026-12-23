@@ -13,6 +13,9 @@ import {
 } from "./lib/auth/session";
 import { rateLimit, clientIp, LOGIN_ATTEMPT_LIMIT } from "./lib/auth/rate-limit";
 import { assertSameOrigin } from "./lib/auth/csrf";
+// Conflict resolution (fix/mailer-on-launch-line): kept the launch line's
+// import block. PR #41's copy only dropped the `emailDeliveryMode` import
+// (removed there); the launch line uses emailConfigured() + noticePage().
 import { sendMail, verificationEmail, passwordResetEmail, emailConfigured } from "./lib/auth/mailer";
 import {
   NAV_HOME_LOGIN,
@@ -131,7 +134,10 @@ async function sendVerificationFor(
 ): Promise<{ sent: boolean; failed: boolean }> {
   const token = await issueEmailToken(userId, "verify");
   const mail = await sendMail(verificationEmail(email, token));
-  if (mail.mode === "test") return { sent: false, failed: false };
+  // Conflict resolution (fix/mailer-on-launch-line): PR #41 removed the mailer's
+  // "test" mode (no key → ok:false, mode "unconfigured"). The old
+  // `if (mail.mode === "test") return { sent: false, failed: false }` branch is
+  // therefore gone: every non-sent outcome is an honest failure → 503 + rollback.
   if (!mail.ok) return { sent: false, failed: true };
   return { sent: true, failed: false };
 }
@@ -258,6 +264,11 @@ export async function handleRegisterPost(request: Request): Promise<Response> {
         links: REGISTER_LINKS,
       });
     }
+    // Conflict resolution (fix/mailer-on-launch-line): kept the launch line's
+    // French-first noticePage() responses; PR #41's side was the older English
+    // htmlPage() copy. A send that did not go out is already a 503 above
+    // (outcome.failed), so the remaining noEmail branch is unreachable in
+    // practice and only kept as a defensive honest fallback.
     if (outcome.sent) {
       return noticePage(request, {
         titleKey: "auth.register.checkTitle",
@@ -266,7 +277,6 @@ export async function handleRegisterPost(request: Request): Promise<Response> {
         links: VERIFY_LINKS,
       });
     }
-    // Test mode: NO email left the server. Say exactly that (never "we sent…").
     return noticePage(request, {
       titleKey: "auth.register.noEmailTitle",
       bodyKey: "auth.register.noEmailBody",
@@ -728,6 +738,8 @@ async function handlePasswordResetRequest(request: Request): Promise<Response> {
     await ensureAuthTables();
     const rows = await sql()`SELECT id FROM users WHERE lower(email) = lower(${email}) LIMIT 1`;
     const user = rows[0] as any;
+    // Conflict resolution (fix/mailer-on-launch-line): kept the launch line's
+    // `delivered` flag (PR #41 dropped it with its older English copy).
     let delivered = false;
     if (user) {
       const token = await issueEmailToken(Number(user.id), "reset");
@@ -745,8 +757,9 @@ async function handlePasswordResetRequest(request: Request): Promise<Response> {
     } else {
       console.log(`[auth] password reset requested for unknown email (no email sent): ${email}`);
     }
-    // Same page either way (no account enumeration); the copy only claims a
-    // send when email delivery is actually configured in this environment.
+    // Conflict resolution (fix/mailer-on-launch-line): kept the launch line's
+    // French-first noticePage() responses; PR #41's side was the older English
+    // htmlPage() copy. A failed send already returned the 503 above.
     if (delivered) {
       return noticePage(request, {
         titleKey: "auth.forgot.checkTitle",
