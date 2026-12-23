@@ -1,0 +1,178 @@
+nohup: ignoring input
+[local-prod-shaped] server on http://127.0.0.1:3999 mail-stub=true
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+[local-mail-stub] accepted message #1 (body not logged)
+[auth-mail][SENT] subject="Confirmez votre compte Pawls / Verify your Pawls account" id=local-stub-1
+[local-mail-stub] accepted message #2 (body not logged)
+[auth-mail][SENT] subject="Confirmez votre compte Pawls / Verify your Pawls account" id=local-stub-2
+[local-mail-stub] accepted message #3 (body not logged)
+[auth-mail][SENT] subject="Confirmez votre compte Pawls / Verify your Pawls account" id=local-stub-3
+[local-mail-stub] accepted message #4 (body not logged)
+[auth-mail][SENT] subject="Confirmez votre compte Pawls / Verify your Pawls account" id=local-stub-4
+[local-mail-stub] accepted message #5 (body not logged)
+[auth-mail][SENT] subject="Confirmez votre compte Pawls / Verify your Pawls account" id=local-stub-5
+[local-mail-stub] accepted message #6 (body not logged)
+[auth-mail][SENT] subject="Confirmez votre compte Pawls / Verify your Pawls account" id=local-stub-6
+[local-mail-stub] accepted message #7 (body not logged)
+[auth-mail][SENT] subject="Réinitialisez votre mot de passe Pawls / Reset your Pawls password" id=local-stub-7
+[dog-photo] storage config malformed: base64 payload is not JSON (a v7 token decodes to {apiKey, appId, regions[]})
+[dog-photo] UPLOAD_FAILED (503): object storage not configured (malformed): base64 payload is not JSON (a v7 token decodes to {apiKey, appId, regions[]})
+[local-mail-stub] accepted message #8 (body not logged)
+[local-mail-stub] accepted message #9 (body not logged)
+[auth-mail][SENT] subject="Pawls — réservation n°320 enregistrée" id=local-stub-8
+[auth-mail][SENT] subject="Pawls — nouvelle réservation n°320" id=local-stub-9
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+175 |   }
+176 | };
+177 | async function getServerFnById(id, access) {
+178 |   const serverFnInfo = manifest[id];
+179 |   if (!serverFnInfo) {
+180 |     throw new Error("Server function info not found for " + id);
+                    ^
+error: Server function info not found for f3ecd58fd7c3139606490a7ad1d890ad9744f993ea15bf56301db15b48ad1fea
+     status: 500,
+ statusText: undefined,
+    headers: undefined,
+       data: undefined,
+       body: undefined,
+  unhandled: true,
+
+      at getServerFnById (/home/team/shared/site/dist/server/server.js:180:15)
+      at <anonymous> (/home/team/shared/site/dist/server/server.js:654:24)
+      at run (node:async_hooks:145:48)
+      at runWithStartContext (/home/team/shared/site/dist/server/server.js:234:23)
+      at serverFnHandler (/home/team/shared/site/dist/server/server.js:1605:18)
+      at <anonymous> (/home/team/shared/site/dist/server/server.js:1515:22)
+      at <anonymous> (/home/team/shared/site/dist/server/server.js:467:63)
+      at async <anonymous> (/home/team/shared/site/dist/server/server.js:1515:22)
+      at async executeMiddleware (/home/team/shared/site/dist/server/server.js:1534:9)
+      at async <anonymous> (/home/team/shared/site/dist/server/server.js:1618:57)
+
+175 |   }
+176 | };
+177 | async function getServerFnById(id, access) {
+178 |   const serverFnInfo = manifest[id];
+179 |   if (!serverFnInfo) {
+180 |     throw new Error("Server function info not found for " + id);
+                    ^
+error: Server function info not found for f3ecd58fd7c3139606490a7ad1d890ad9744f993ea15bf56301db15b48ad1fea
+      at getServerFnById (/home/team/shared/site/dist/server/server.js:180:15)
+      at <anonymous> (/home/team/shared/site/dist/server/server.js:654:24)
+      at run (node:async_hooks:145:48)
+      at runWithStartContext (/home/team/shared/site/dist/server/server.js:234:23)
+      at serverFnHandler (/home/team/shared/site/dist/server/server.js:1605:18)
+      at <anonymous> (/home/team/shared/site/dist/server/server.js:1515:22)
+      at <anonymous> (/home/team/shared/site/dist/server/server.js:467:63)
+      at async <anonymous> (/home/team/shared/site/dist/server/server.js:1515:22)
+      at async executeMiddleware (/home/team/shared/site/dist/server/server.js:1534:9)
+      at async <anonymous> (/home/team/shared/site/dist/server/server.js:1618:57)
+
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `AppHeader`. See https://react.dev/link/warning-keys for more information.

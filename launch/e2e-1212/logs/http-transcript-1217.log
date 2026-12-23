@@ -1,0 +1,188 @@
+# Pawls preview E2E transcript — 2026-12-23T18:07:51.291Z
+# target http://127.0.0.1:3999
+# NOTE: tokens truncated to 4 chars; cookies and connection strings never logged.
+POST /auth/register -> 200 (4434ms) [register e2e-1212-my0g40zg.a@pawls.test]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Vérifiez vos emails — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-content:center;m
+POST /auth/register -> 200 (553ms) [register e2e-1212-my0g40zg.b@pawls.test]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Vérifiez vos emails — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-content:center;m
+POST /auth/register -> 200 (562ms) [register e2e-1212-my0g40zg.admin@pawls.test]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Vérifiez vos emails — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-content:center;m
+POST /auth/register -> 200 (551ms) [register e2e-1212-my0g40zg.provider@pawls.test]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Vérifiez vos emails — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-content:center;m
+POST /auth/register -> 200 (551ms) [register e2e-1212-my0g40zg.d@pawls.test]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Vérifiez vos emails — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-content:center;m
+POST /auth/verify-email -> 302 /match/create?verified=1 (648ms) [verify-email B]
+POST /auth/verify-email -> 302 /match/create?verified=1 (650ms) [verify-email admin]
+POST /auth/verify-email -> 302 /match/create?verified=1 (652ms) [verify-email provider]
+POST /auth/verify-email -> 302 /match/create?verified=1 (649ms) [verify-email D]
+POST /auth/login -> 302 /match (551ms) [login B]
+POST /auth/login -> 302 /match (550ms) [login admin]
+POST /auth/login -> 302 /match (550ms) [login provider]
+POST /auth/register -> 200 (815ms) [duplicate register]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Vérifiez vos emails — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-content:center;m
+POST /auth/register -> 400 (1ms) [register minor (dob 2010-06-01)]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Créez votre compte Pawls — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-content:cen
+POST /auth/verify-email -> 302 /match/create?verified=1 (647ms) [verify-email]
+POST /auth/verify-email -> 302 /match/create?verified=1 (650ms) [verify-email B]
+POST /auth/login -> 302 /match (552ms) [login A]
+GET /auth/me -> 200 (259ms)
+    {"user":{"id":388,"email":"e2e-1212-my0g40zg.a@pawls.test","name":"Aline Test","verified":true,"role":"user","preferred_language":"fr","country":null,"city":null,"timezone":null}}
+POST /auth/login -> 401 (421ms) [login A wrong password]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Email ou mot de passe incorrect — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-cont
+GET /auth/me -> 401 (0ms)
+    {"user":null}
+POST /auth/password-reset-request -> 200 (646ms) [reset request]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Vérifiez vos emails — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-content:center;m
+POST /auth/password-reset -> 302 /login?reset=1 (706ms) [reset consume]
+POST /auth/login -> 302 /match (561ms) [login D new password]
+POST /auth/login -> 401 (426ms) [login D old password]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Email ou mot de passe incorrect — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-cont
+POST /auth/password-reset -> 404 (389ms) [reset token reuse]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Lien déjà utilisé — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-content:center;min
+POST /auth/login -> 401 (432ms) [lockout attempt 1]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Email ou mot de passe incorrect — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-cont
+POST /auth/login -> 401 (426ms) [lockout attempt 2]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Email ou mot de passe incorrect — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-cont
+POST /auth/login -> 401 (425ms) [lockout attempt 3]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Email ou mot de passe incorrect — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-cont
+POST /auth/login -> 401 (421ms) [lockout attempt 4]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Email ou mot de passe incorrect — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-cont
+POST /auth/login -> 401 (421ms) [lockout attempt 5]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Email ou mot de passe incorrect — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-cont
+POST /auth/login -> 429 (131ms) [lockout attempt 6]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Trop de tentatives — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-content:center;mi
+POST /match/create -> 302 /match (1302ms) [create dog Pixel for user #388]
+POST /api/match/dog/edit -> 200 (519ms) [dog edit]
+    {"ok":true}
+GET /api/match/mine -> 200 (517ms)
+    {"user":{"id":388,"email":"e2e-1212-my0g40zg.a@pawls.test","lang":"fr","isTest":true,"emailVerified":true},"dogs":[{"id":236,"dog_name":"Pixel-Édité","breed":"Berger australien","age":3,"size":"medium","energy_level":"high","temperament":"Joueur, sociable","bio":"Bio modifiée par le test E2E.","photo_url":null,"location":"Paris 11e","city":null,"country":"FR","sex":null,"date_of_birth":null,"weigh
+POST /match/create -> 400 (517ms) [invalid dog]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Profil du chien incomplet — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-content:ce
+POST /match/create -> 302 /login?next=/match/create (1ms) [dog without session]
+POST /match/create -> 302 /match (1292ms) [create dog Nala for user #389]
+POST /match/create -> 302 /match (1288ms) [create dog Rex for user #391]
+POST /api/match/dog/photo -> 503 (647ms) [photo upload]
+    {"ok":false,"error":"UPLOAD_FAILED","message":"Le téléversement de photos n'est pas encore activé ici : votre photo n'a PAS été enregistrée et la photo actuelle de votre chien est inchangée."}
+GET /api/match/discovery -> 200 (531ms)
+    {"dogs":[{"id":132,"dog_name":"Sushi","breed":"Corgi","age":3,"size":"small","energy_level":"high","temperament":"Joueur et curieux","bio":"Sushi adore les parcs et les longs câlins.","photo_url":"http://localhost:8099/demo_dog_sushi.jpg","location":"Paris 11e","city":null,"owner_name":"Léa Moreau"},{"id":133,"dog_name":"Popcorn","breed":"Beagle","age":2,"size":"medium","energy_level":"medium","te
+POST /api/match/swipe -> 200 (781ms) [A swipe B]
+    {"ok":true,"matchCreated":false,"matchId":null,"duplicate":false}
+POST /api/match/swipe -> 200 (782ms) [B swipe A]
+    {"ok":true,"matchCreated":true,"matchId":54,"duplicate":false}
+GET /api/match/matches -> 200 (646ms)
+    {"matches":[{"id":54,"other_dog_id":237,"owner_user_id":389,"dog_name":"Nala","breed":"Berger australien","size":"medium","energy_level":"high","temperament":"Joueur, sociable","bio":"Chien de test E2E, promenades quotidiennes.","photo_url":null,"location":"Paris 11e","city":null,"owner_name":"Bruno Test","created_at":"Wed Dec 23 2026 18:08:22 GMT+0000 (Coordinated Universal Time)"}]}
+GET /api/match/matches -> 200 (644ms)
+    {"matches":[{"id":54,"other_dog_id":236,"owner_user_id":388,"dog_name":"Pixel-Édité","breed":"Berger australien","size":"medium","energy_level":"high","temperament":"Joueur, sociable","bio":"Bio modifiée par le test E2E.","photo_url":null,"location":"Paris 11e","city":null,"owner_name":"Aline Test","created_at":"Wed Dec 23 2026 18:08:22 GMT+0000 (Coordinated Universal Time)"}]}
+POST /api/match/conversations/start -> 200 (1181ms) [start conv A->B]
+    {"ok":true,"conversationId":41}
+POST /api/match/conversations/41/messages -> 200 (1425ms) [A->B message]
+    {"ok":true,"message":{"id":57,"conversation_id":41,"sender_user_id":388,"sender_profile_id":null,"body":"Bonjour Bruno, on se retrouve au parc ?","created_at":"Wed Dec 23 2026 18:08:26 GMT+0000 (Coordinated Universal Time)","read_at":null}}
+GET /api/match/conversations -> 200 (520ms)
+    {"conversations":[{"id":41,"other_user_id":388,"other_dog_id":236,"dog_name":"Pixel-Édité","breed":"Berger australien","photo_url":null,"location":"Paris 11e","city":null,"owner_name":"Aline Test","last_message":"Bonjour Bruno, on se retrouve au parc ?","last_message_at":"Wed Dec 23 2026 18:08:26 GMT+0000 (Coordinated Universal Time)","last_sender_user_id":388,"unread_count":1}]}
+POST /api/match/conversations/41/read -> 200 (1028ms) [B read]
+    {"ok":true,"readCount":1}
+POST /api/match/conversations/41/messages -> 200 (1417ms) [B->A message]
+    {"ok":true,"message":{"id":58,"conversation_id":41,"sender_user_id":389,"sender_profile_id":null,"body":"Oui ! Demain 10h ?","created_at":"Wed Dec 23 2026 18:08:29 GMT+0000 (Coordinated Universal Time)","read_at":null}}
+GET /api/match/conversations -> 200 (516ms)
+    {"conversations":[{"id":41,"other_user_id":389,"other_dog_id":237,"dog_name":"Nala","breed":"Berger australien","photo_url":null,"location":"Paris 11e","city":null,"owner_name":"Bruno Test","last_message":"Oui ! Demain 10h ?","last_message_at":"Wed Dec 23 2026 18:08:29 GMT+0000 (Coordinated Universal Time)","last_sender_user_id":389,"unread_count":1}]}
+GET /api/match/conversations/41 -> 200 (1157ms)
+    {"conversation":{"id":41,"other_user_id":389,"other_dog_id":237,"dog_name":"Nala","breed":"Berger australien","photo_url":null,"location":"Paris 11e","city":null,"owner_name":"Bruno Test","created_at":"Wed Dec 23 2026 18:08:25 GMT+0000 (Coordinated Universal Time)","last_message_at":"Wed Dec 23 2026 18:08:29 GMT+0000 (Coordinated Universal Time)"},"messages":[{"id":57,"conversation_id":41,"sender_
+GET /api/safety/admin/reports -> 403 (260ms)
+    {"error":"FORBIDDEN","message":"Vous n'avez pas la permission d'effectuer cette action."}
+GET /admin/moderation -> 404 (258ms)
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>Page introuvable — Pawls</title></head><body><p>Page introuvable.</p></body></html>
+GET /api/bookings/availability?providerId=1&date=2099-01-01 -> 403 (516ms)
+    {"ok":false,"error":"PROVIDER_NOT_BOOKABLE","message":"This provider is not available for bookings.","messageFr":"Ce prestataire n'est pas disponible à la réservation."}
+POST /api/providers/register -> 201 (4153ms) [provider application]
+    {"ok":true,"providerId":102,"approvalStatus":"pending"}
+GET /api/providers/admin/queue -> 200 (393ms)
+    {"ok":true,"providers":[{"id":102,"name":"Promenades Test E2E","category":"walker","location":"Paris 11e","email":"e2e-1212-my0g40zg.provider@pawls.test","phone":null,"website":null,"approval_status":"pending","is_demo":false,"owner_user_id":391,"owner_email":"e2e-1212-my0g40zg.provider@pawls.test","owner_name":"Prestataire Test","owner_is_test":true,"approved_at":null,"approved_by":null,"created_
+POST /api/providers/admin/102/approve -> 200 (516ms) [approve provider]
+    {"ok":true,"providerId":102,"approvalStatus":"approved"}
+POST /api/bookings/availability -> 200 (1564ms) [set availability]
+    {"ok":true,"role":"provider","providerId":102,"windows":[{"day_of_week":4,"start_time":"09:00","end_time":"18:00"}]}
+GET /api/bookings/availability?providerId=102&date=2026-12-24 -> 200 (773ms)
+    {"ok":true,"providerId":102,"availabilitySet":true,"windows":[{"day_of_week":4,"start_time":"09:00","end_time":"18:00"}],"date":"2026-12-24","slots":["09:00","09:30","10:00","10:30","11:00","11:30","12:00","12:30","13:00","13:30","14:00","14:30","15:00","15:30","16:00","16:30","17:00","17:30"],"takenSlots":[]}
+POST /api/bookings -> 201 (1829ms) [create booking]
+    {"ok":true,"role":"customer","booking":{"id":320,"provider_id":102,"service_id":116,"dog_id":236,"service_name":"Promenade 30 min","provider_name":"Promenades Test E2E","date":"2026-12-24","time":"10:00","price_cents":1500,"currency":"EUR","status":"pending_payment","payment_status":"unpaid","notifications":{"customer":"sent","provider":"sent"}},"notifications":{"customer":"sent","provider":"sent"
+GET /api/bookings/mine -> 200 (397ms)
+    {"ok":true,"bookings":[{"id":320,"provider_id":102,"provider_name":"Promenades Test E2E","provider_owner_user_id":391,"service_id":116,"service_name":"Promenade 30 min","dog_id":236,"dog_name":"Pixel-Édité","customer_user_id":388,"customer_name":"Aline Test","customer_email":"e2e-1212-my0g40zg.a@pawls.test","booking_date":"2026-12-24","start_time":"10:00","status":"pending_payment","payment_status
+GET /book -> 200 (150ms)
+    <!DOCTYPE html><html lang="fr"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><link rel="preload" as="image" href="/logo-full.png"/><link rel="stylesheet" href="/assets/app-CJF9X99I.css" data-precedence="default"/><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" data-precedence="default"/><title>Pa
+POST /api/match/dog/edit -> 404 (387ms) [A edits B's dog]
+    {"ok":false,"error":"dog not found or not owned by you"}
+POST /api/match/dog/delete -> 404 (387ms) [A deletes B's dog]
+    {"ok":false,"error":"dog not found or not owned by you"}
+POST /api/match/swipe -> 200 (775ms) [B swipe P]
+    {"ok":true,"matchCreated":false,"matchId":null,"duplicate":false}
+POST /api/match/swipe -> 200 (784ms) [P swipe B]
+    {"ok":true,"matchCreated":true,"matchId":55,"duplicate":false}
+POST /api/match/conversations/start -> 200 (1164ms) [start conv B->P]
+    {"ok":true,"conversationId":42}
+POST /api/match/conversations/42/messages -> 200 (1419ms) [B->P message]
+    {"ok":true,"message":{"id":59,"conversation_id":42,"sender_user_id":389,"sender_profile_id":null,"body":"Message privé entre B et le prestataire.","created_at":"Wed Dec 23 2026 18:08:47 GMT+0000 (Coordinated Universal Time)","read_at":null}}
+GET /api/match/conversations/42 -> 404 (516ms) [A peeks B/P conv]
+    {"error":"NOT_FOUND","message":"Conversation introuvable."}
+POST /api/match/conversations/42/messages -> 404 (516ms) [A writes into B/P conv]
+    {"error":"NOT_FOUND","message":"Conversation introuvable."}
+POST /api/match/conversations/42/read -> 404 (517ms) [A marks B/P read]
+    {"ok":false,"error":"conversation not found"}
+GET /api/bookings/320 -> 403 (389ms) [B reads A's booking]
+    {"ok":false,"error":"FORBIDDEN","message":"This booking is not yours.","messageFr":"Cette réservation n'est pas la vôtre."}
+POST /api/bookings/320/cancel -> 403 (388ms) [B cancels A's booking]
+    {"ok":false,"error":"FORBIDDEN","message":"This booking is not yours.","messageFr":"Cette réservation n'est pas la vôtre."}
+GET /api/match/conversations -> 401 (1ms)
+    {"error":"UNAUTHENTICATED","message":"Connectez-vous pour continuer."}
+POST /api/match/conversations/41/messages -> 401 (0ms)
+    {"error":"UNAUTHENTICATED","message":"Connectez-vous pour continuer."}
+POST /api/match/conversations/41/messages -> 200 (1543ms) [forged sender]
+    {"ok":true,"message":{"id":60,"conversation_id":41,"sender_user_id":388,"sender_profile_id":null,"body":"Forge test","created_at":"Wed Dec 23 2026 18:08:51 GMT+0000 (Coordinated Universal Time)","read_at":null}}
+POST /api/match/lang -> 200 (389ms) [D lang]
+    {"ok":true,"lang":"fr"}
+POST /auth/delete-account -> 400 (518ms) [delete wrong email]
+    <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>L&#39;email ne correspond pas — Pawls</title></head> <body style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#faf6ef;color:#3d3d3d;margin:0;padding:24px;display:flex;align-items:flex-start;justify-conten
+POST /auth/delete-account -> 302 /?deleted=1 (938ms) [delete D]
+GET /auth/me -> 401 (1ms)
+    {"user":null}
+GET /api/safety/admin/reports -> 200 (392ms)
+    {"reports":[],"openCount":0}
+GET /api/safety/admin/audit -> 200 (527ms)
+    {"entries":[{"id":520,"user_id":392,"actor_email":null,"action":"account_deleted_confirmed","details":{"email":"e2e-1212-my0g40zg.d@pawls.test"},"created_at":"Wed Dec 23 2026 18:08:53 GMT+0000 (Coordinated Universal Time)"},{"id":519,"user_id":392,"actor_email":null,"action":"account_deleted_done","details":{"email":"e2e-1212-my0g40zg.d@pawls.test"},"created_at":"Wed Dec 23 2026 18:08:53 GMT+0000 
+GET /admin/moderation -> 200 (532ms)
+    <!DOCTYPE html><html lang="fr"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><link rel="preload" as="image" href="/logo-full.png"/><link rel="stylesheet" href="/assets/app-CJF9X99I.css" data-precedence="default"/><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" data-precedence="default"/><title>Mo
+GET / -> 200 (270ms)
+    <!DOCTYPE html><html lang="fr"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><link rel="preload" as="image" href="/logo-full.png"/><link rel="stylesheet" href="/assets/app-CJF9X99I.css" data-precedence="default"/><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" data-precedence="default"/><title>Pa
+GET /login -> 200 (267ms)
+    <!DOCTYPE html><html lang="fr"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><link rel="preload" as="image" href="/logo-full.png"/><link rel="stylesheet" href="/assets/app-CJF9X99I.css" data-precedence="default"/><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" data-precedence="default"/><title>Co
+GET /register -> 200 (264ms)
+    <!DOCTYPE html><html lang="fr"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><link rel="preload" as="image" href="/logo-full.png"/><link rel="stylesheet" href="/assets/app-CJF9X99I.css" data-precedence="default"/><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" data-precedence="default"/><title>In
+GET /match -> 200 (262ms)
+    <!DOCTYPE html><html lang="fr"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><link rel="preload" as="image" href="/logo-full.png"/><link rel="stylesheet" href="/assets/app-CJF9X99I.css" data-precedence="default"/><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" data-precedence="default"/><title>Ma
+GET /match/create -> 200 (268ms)
+    <!DOCTYPE html><html lang="fr"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><link rel="preload" as="image" href="/logo-full.png"/><link rel="stylesheet" href="/assets/app-CJF9X99I.css" data-precedence="default"/><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" data-precedence="default"/><title>Cr
+GET /book -> 200 (395ms)
+    <!DOCTYPE html><html lang="fr"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><link rel="preload" as="image" href="/logo-full.png"/><link rel="stylesheet" href="/assets/app-CJF9X99I.css" data-precedence="default"/><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" data-precedence="default"/><title>Pa
+GET /plus -> 200 (264ms)
+    <!DOCTYPE html><html lang="fr"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><link rel="preload" as="image" href="/logo-full.png"/><link rel="stylesheet" href="/assets/app-CJF9X99I.css" data-precedence="default"/><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" data-precedence="default"/><title>Pa
+GET /venues -> 200 (403ms)
+    <!DOCTYPE html><html lang="fr"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><link rel="preload" as="image" href="/logo-full.png"/><link rel="stylesheet" href="/assets/app-CJF9X99I.css" data-precedence="default"/><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" data-precedence="default"/><title>Li
+GET /settings -> 200 (528ms)
+    <!DOCTYPE html><html lang="fr"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><link rel="preload" as="image" href="/logo-full.png"/><link rel="stylesheet" href="/assets/app-CJF9X99I.css" data-precedence="default"/><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" data-precedence="default"/><title>Pa
+POST /_serverFn/f3ecd58fd7c3139606490a7ad1d890ad9744f993ea15bf56301db15b48ad1fea -> 500 (5ms) [direct createMembershipCheckout]
+    {"status":500,"unhandled":true,"message":"HTTPError"}
+POST /api/stripe-webhook -> 501 (1ms) [stripe-webhook stub]
+    {"error":"deprecated_endpoint","message":"This webhook endpoint is retired. Deliver Stripe events to /api/webhooks/stripe."}
+POST /api/webhooks/stripe -> 503 (1ms) [stripe webhook]
+    {"error":"Paiements bientôt disponibles","code":"PAYMENTS_DISABLED"}
+GET /plus -> 200 (270ms)
+    <!DOCTYPE html><html lang="fr"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><link rel="preload" as="image" href="/logo-full.png"/><link rel="stylesheet" href="/assets/app-CJF9X99I.css" data-precedence="default"/><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" data-precedence="default"/><title>Pa
+GET / -> 200 (266ms)
+    <!DOCTYPE html><html lang="fr"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><link rel="preload" as="image" href="/logo-full.png"/><link rel="stylesheet" href="/assets/app-CJF9X99I.css" data-precedence="default"/><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" data-precedence="default"/><title>Pa
+GET /assets/index-Neyn6wXJ.js -> 200 (8ms)
+GET /assets/index-y6rXg2gs.js -> 200 (1ms)
+GET /assets/index-Neyn6wXJ.js -> 200 (3ms)
+GET /assets/index-Neyn6wXJ.js -> 200 (3ms)
+GET /assets/index-y6rXg2gs.js -> 200 (1ms)
+GET /assets/index-Neyn6wXJ.js -> 200 (3ms)
+POST /api/analytics/consent -> 404 (3ms)
+    <!DOCTYPE html><html lang="fr"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><link rel="preload" as="image" href="/logo-full.png"/><link rel="stylesheet" href="/assets/app-CJF9X99I.css" data-precedence="default"/><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" data-precedence="default"/><title>Pa
