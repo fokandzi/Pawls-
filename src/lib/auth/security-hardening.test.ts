@@ -161,8 +161,15 @@ describe("email tokens", () => {
     await mailer.sendMail(mailer.verificationEmail(oldAddr, "tok-old"));
     await mailer.sendMail(mailer.verificationEmail(freshAddr, "tok-fresh"));
     await q`UPDATE mail_log SET created_at = NOW() - interval '40 days' WHERE "to" = ${oldAddr}`;
-    expect(await mailer.purgeMailLog(mailer.MAIL_LOG_RETENTION_DAYS)).toBeGreaterThanOrEqual(1);
-    expect(await mailer.purgeMailLog(mailer.MAIL_LOG_RETENTION_DAYS)).toBe(0);
+    const savedPurge = process.env.MAIL_LOG_PURGE_ENABLED;
+    process.env.MAIL_LOG_PURGE_ENABLED = "1";
+    try {
+      expect(await mailer.purgeMailLog(mailer.MAIL_LOG_RETENTION_DAYS)).toBeGreaterThanOrEqual(1);
+      expect(await mailer.purgeMailLog(mailer.MAIL_LOG_RETENTION_DAYS)).toBe(0);
+    } finally {
+      if (savedPurge === undefined) delete process.env.MAIL_LOG_PURGE_ENABLED;
+      else process.env.MAIL_LOG_PURGE_ENABLED = savedPurge;
+    }
     expect(await q`SELECT 1 FROM mail_log WHERE "to" = ${oldAddr}`).toHaveLength(0);
     expect(await q`SELECT 1 FROM mail_log WHERE "to" = ${freshAddr}`).toHaveLength(1);
   });

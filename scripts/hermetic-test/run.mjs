@@ -38,6 +38,7 @@ const DEFAULT_SUITES = [
   "src/lib/auth/security-hardening.test.ts",
   "src/lib/auth/login-lockout.test.ts",
   "src/lib/auth/mailer-allowlist.test.ts",
+  "src/lib/auth/mailer-redaction.test.ts",
   "src/lib/launch-fixes.test.ts",
   "src/lib/match-ui.test.ts",
   "src/lib/seo-titles.test.ts",
