@@ -217,11 +217,13 @@ export function mailLogPurgeEnabled(): boolean {
 
 /**
  * Delete mail_log rows older than `retentionDays`. Idempotent; returns the count.
- * This is the low-level primitive: every trigger that calls it (the sendMail
- * sweep, the cron handler, the CLI script) is responsible for checking
- * mailLogPurgeEnabled() first, and all of them do.
+ * Guarded in depth: this function itself refuses (returns 0, deletes nothing)
+ * while MAIL_LOG_PURGE_ENABLED is not "1", so no direct caller — route, cron
+ * handler, CLI script or ad-hoc code — can sweep without the explicit opt-in.
+ * The triggers keep their own gates too.
  */
 export async function purgeMailLog(retentionDays = MAIL_LOG_RETENTION_DAYS): Promise<number> {
+  if (!mailLogPurgeEnabled()) return 0;
   const days = Math.max(1, Math.floor(Number(retentionDays) || MAIL_LOG_RETENTION_DAYS));
   try {
     const rows = (await sql()`

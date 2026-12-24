@@ -9,13 +9,13 @@
  *   - provider error / unreachable -> ok:false, never reported as sent;
  *   - a failing mail_log write never breaks a send.
  *
- * Path 2 — 30-day retention (real database, guarded):
+ * Path 2 — 30-day retention (in-process PGlite in the hermetic runner):
  *   - purgeMailLog(30) deletes rows older than 30 days and keeps fresh ones;
  *   - it is idempotent;
+ *   - it is a no-op while MAIL_LOG_PURGE_ENABLED is unset (guard in depth);
  *   - the cron trigger is fail-closed without CRON_SECRET and runs with it.
  *
- * Run (isolated branch only):
- *   DATABASE_URL='postgresql://…preview…' bun test src/lib/auth/mailer-redaction.test.ts
+ * Runs in the standard hermetic suite: `bun run test:hermetic` (PGlite, no network).
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { sql } from "../../db";
@@ -37,12 +37,8 @@ import {
 // "failed" rather than mode "failed".
 type MailLogRow = MailLogEntry;
 
-const PROD_ENDPOINT = "ep-square-flower-za91sk1e";
-const dbUrl = process.env.DATABASE_URL ?? "";
-const hasDb = /^postgres(ql)?:\/\//.test(dbUrl);
-const onProd = dbUrl.includes(PROD_ENDPOINT);
-const dbUsable = hasDb && !onProd;
-
+// Database access goes through `sql()` from ../../db, which the hermetic runner
+// redirects to the in-process PGlite database — never a network database.
 const TOKEN = "tok_SECRET_abcdef123456";
 const ADDRESS = "redact.probe@pawls.test";
 
@@ -211,19 +207,44 @@ describe("purgeMailLog — 30-day retention really deletes (isolated DB only)", 
     await sql()`DELETE FROM mail_log WHERE "to" LIKE ${PREFIX}`;
   };
 
-  test.skipIf(!dbUsable)("deletes rows older than 30 days, keeps fresh rows, is idempotent", async () => {
+  const withPurgeEnabled = async <T>(fn: () => Promise<T>): Promise<T> => {
+    const orig = process.env.MAIL_LOG_PURGE_ENABLED;
+    process.env.MAIL_LOG_PURGE_ENABLED = "1";
+    try {
+      return await fn();
+    } finally {
+      if (orig === undefined) delete process.env.MAIL_LOG_PURGE_ENABLED;
+      else process.env.MAIL_LOG_PURGE_ENABLED = orig;
+    }
+  };
+
+  test("direct purgeMailLog() is a no-op while MAIL_LOG_PURGE_ENABLED is unset", async () => {
+    const orig = process.env.MAIL_LOG_PURGE_ENABLED;
+    delete process.env.MAIL_LOG_PURGE_ENABLED;
+    try {
+      await cleanupProbe();
+      await insertProbe(50);
+      expect(await purgeMailLog(MAIL_LOG_RETENTION_DAYS)).toBe(0);
+      expect(await countProbe()).toBe(1); // the backdated row is still there
+    } finally {
+      await cleanupProbe();
+      if (orig !== undefined) process.env.MAIL_LOG_PURGE_ENABLED = orig;
+    }
+  });
+
+  test("deletes rows older than 30 days, keeps fresh rows, is idempotent", async () => {
     await cleanupProbe();
     await insertProbe(45);
     await insertProbe(40);
     await insertProbe(1);
     expect(await countProbe()).toBe(3);
 
-    const deleted = await purgeMailLog(MAIL_LOG_RETENTION_DAYS);
+    const deleted = await withPurgeEnabled(() => purgeMailLog(MAIL_LOG_RETENTION_DAYS));
     expect(deleted).toBeGreaterThanOrEqual(2);
     expect(await countProbe()).toBe(1); // only the fresh row survived
 
     // Idempotent: a second sweep leaves the fresh row alone.
-    await purgeMailLog(MAIL_LOG_RETENTION_DAYS);
+    await withPurgeEnabled(() => purgeMailLog(MAIL_LOG_RETENTION_DAYS));
     expect(await countProbe()).toBe(1);
 
     await cleanupProbe();
@@ -255,7 +276,7 @@ describe("purgeMailLog — 30-day retention really deletes (isolated DB only)", 
     }
   });
 
-  test.skipIf(!dbUsable)("purge OFF by default: an authenticated cron trigger keeps backdated rows", async () => {
+  test("purge OFF by default: an authenticated cron trigger keeps backdated rows", async () => {
     const origSecret = process.env.CRON_SECRET;
     const origEnabled = process.env.MAIL_LOG_PURGE_ENABLED;
     process.env.CRON_SECRET = "cron-secret-for-test";
@@ -279,7 +300,7 @@ describe("purgeMailLog — 30-day retention really deletes (isolated DB only)", 
     }
   });
 
-  test.skipIf(!dbUsable)("cron trigger with the right secret runs the sweep only when MAIL_LOG_PURGE_ENABLED=1", async () => {
+  test("cron trigger with the right secret runs the sweep only when MAIL_LOG_PURGE_ENABLED=1", async () => {
     const origSecret = process.env.CRON_SECRET;
     const origEnabled = process.env.MAIL_LOG_PURGE_ENABLED;
     process.env.CRON_SECRET = "cron-secret-for-test";
