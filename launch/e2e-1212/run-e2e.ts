@@ -2,15 +2,16 @@
  * Pawls preview E2E — 16 flows over real HTTP against a Vercel PREVIEW deployment
  * backed by an isolated Neon branch. Independent test accounts, no production data.
  *
- * Usage (2026-12-14 rerun): run the launch line as a prod-shaped Bun server on :3999
- * against the isolated preview branch with PAWLS_DEV_MAIL_LINKS=1, then:
+ * Usage (2026-12-17 rerun, redacted mailer): run the launch line as a prod-shaped Bun server
+ * on :3999 against the isolated preview branch, then:
  *   BASE=http://127.0.0.1:3999 DATABASE_URL=<preview branch> PAWLS_SERVER_LOG=<server stdout> bun run-e2e.ts
- * The raw verify/reset link is readable only from the server's stdout (the app redacts
- * mail_log.body); that is the single path to a real token on a host with no mail delivery.
- * Never prints a connection string, a session cookie or a token.
+ * Since SEC-2026-001 the mailer never prints a link or token to stdout and mail_log.body is a
+ * fixed redacted string, so the harness issues its OWN token on the preview branch (hash-only
+ * row in email_tokens) and consumes it over real HTTP. Never prints a connection string, a
+ * session cookie or a token.
  */
 import { neon } from "/home/team/shared/site/node_modules/@neondatabase/serverless/index.mjs";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const BASE = (process.env.BASE ?? "").replace(/\/$/, "");
@@ -49,26 +50,42 @@ function redact(s: string): string {
     .replace(/eyJ[A-Za-z0-9._-]{10,}/g, "eyJ[REDACTED]");
 }
 
-/**
- * The only path to a REAL token on a host with no mail delivery.
- *
- * With PAWLS_DEV_MAIL_LINKS=1 (and NODE_ENV !== production, no VERCEL_ENV — so it can
- * never fire on Vercel) the mailer prints the unredacted message to the server's stdout.
- * mail_log.body stays redacted by design, so the token is read from the log, last match
- * for that recipient winning. Nothing here writes email_verified_at: the app does that
- * when the token is actually consumed over HTTP.
- */
-function devLinkToken(email: string, kind: "verify-email" | "reset-password"): string | undefined {
-  if (!SERVER_LOG || !existsSync(SERVER_LOG)) return undefined;
-  const log = readFileSync(SERVER_LOG, "utf8");
-  let found: string | undefined;
-  for (const block of log.split("[auth-mail][TEST MODE").slice(1)) {
-    const to = block.match(/to=(\S+)/)?.[1];
-    if (!to || to.toLowerCase() !== email.toLowerCase()) continue;
-    const m = block.match(new RegExp(`/${kind}\\?token=([A-Za-z0-9_-]+)`));
-    if (m) found = m[1];
+/** The isolated preview branch this harness is allowed to write fixtures to. */
+const PREVIEW_HOST_PREFIX = "ep-crimson-butterfly-zaheftun";
+function previewOnly(): void {
+  const host = new URL(DB).hostname;
+  if (!host.startsWith(PREVIEW_HOST_PREFIX)) {
+    throw new Error(`refusing to run: DB host is not the preview branch (${host})`);
   }
-  return found;
+}
+
+/**
+ * The path to a REAL token on a host with no mail delivery, after SEC-2026-001.
+ *
+ * The mailer no longer prints the message (no link, no token) to stdout, and mail_log.body
+ * is a fixed redacted string, so no token can be read back from the server. On the ISOLATED
+ * preview branch only, the harness issues its OWN token exactly the way the app does: a
+ * random 32-byte value of which only SHA-256(token) is written to email_tokens. The raw
+ * value stays in this process's memory and is consumed over real HTTP (/auth/verify-email,
+ * /auth/password-reset), so the app — not SQL — sets email_verified_at and the new password.
+ * Nothing plaintext reaches the server output, the console, the transcript or mail_log.
+ */
+async function issueHarnessToken(userId: number, kind: "verify" | "reset"): Promise<string> {
+  previewOnly();
+  const token = randomBytes(32).toString("base64url");
+  const ttl = kind === "verify" ? "24 hours" : "1 hour";
+  await q(
+    "INSERT INTO email_tokens (user_id, kind, token_hash, expires_at) VALUES ($1, $2, $3, NOW() + $4::interval)",
+    [userId, kind, createHash("sha256").update(token).digest("hex"), ttl],
+  );
+  return token;
+}
+
+/** SEC-2026-001 probe: the server's own output must carry no verify/reset link. */
+function serverOutputLeaksLink(): string[] {
+  if (!SERVER_LOG || !existsSync(SERVER_LOG)) return [];
+  const log = readFileSync(SERVER_LOG, "utf8");
+  return [...log.matchAll(/\/(?:verify-email|reset-password)\?token=[A-Za-z0-9_-]{8,}/g)].map((m) => m[0].slice(0, 28));
 }
 
 class Jar {
@@ -182,12 +199,24 @@ async function login(email: string, password: string, jar: Jar, label: string) {
   return res;
 }
 
+/**
+ * Verify an account over real HTTP with a harness-issued token. Needed because, once
+ * outbound mail is configured, the launch line refuses a session to an unverified
+ * address (403) — so B, admin, P and D must be verified before their first login.
+ */
+async function verifyViaHttp(userId: number, jar: Jar, label: string): Promise<boolean> {
+  const token = await issueHarnessToken(userId, "verify");
+  const r = await call("/auth/verify-email", { form: { token }, jar, label });
+  const rows = await q<{ email_verified: boolean }>(
+    "SELECT (email_verified_at IS NOT NULL) AS email_verified FROM users WHERE id=$1",
+    [userId],
+  );
+  return (r.status === 302 || r.status === 200) && rows[0]?.email_verified === true;
+}
+
 async function main() {
   // ── fixture hygiene on the ISOLATED preview branch only ────────────────────
-  const host = new URL(DB).hostname;
-  if (!host.startsWith("ep-crimson-butterfly-zaheftun")) {
-    throw new Error(`refusing to run: DB host is not the preview branch (${host})`);
-  }
+  previewOnly();
   await q("DELETE FROM rate_limits");
   const before = await q<{ u: number; d: number }>(
     "SELECT (SELECT count(*) FROM users)::int u, (SELECT count(*) FROM dog_profiles)::int d",
@@ -208,6 +237,12 @@ async function main() {
   // Every account that acts later needs a REAL session. Registration alone does not
   // always leave one, and a session-less POST to /match/create redirects to /login —
   // that is what silently starved B of a dog row on 2026-12-12 (not the lookup).
+  // With mail configured the login handler refuses an unverified address (403), so
+  // B, admin, P and D are verified first, each through its own token over HTTP.
+  for (const [who, user, jar] of [["B", uB, jarB], ["admin", uAdm, jarAdmin], ["provider", uP, jarP], ["D", uD, jarD]] as const) {
+    const ok = await verifyViaHttp(user.id, jar, `verify-email ${who}`);
+    rec(1, `${who} verified over HTTP (login prerequisite)`, ok, `token consumed -> email_verified=${ok}`);
+  }
   for (const [who, user, jar] of [["B", B, jarB], ["admin", ADM, jarAdmin], ["provider", P, jarP]] as const) {
     const r = await login(user.email, PW, jar, `login ${who}`);
     rec(1, `session established for ${who}`, r.status === 302, `HTTP ${r.status} -> ${r.location ?? ""}`);
@@ -248,15 +283,14 @@ async function main() {
       rec(2, "mail_log row for verification", false, "no mail_log row written");
     } else {
       const m = rows[0];
-      // mail_log.body is redacted by design; the REAL token comes from the server stdout
-      // (PAWLS_DEV_MAIL_LINKS=1). Both are checked so the redaction stays visible.
-      const logged = devLinkToken(A.email, "verify-email");
+      // SEC-2026-001: mail_log.body is a fixed redacted string — no link, no token at rest.
       const stored = (m.body ?? "").match(/token=([A-Za-z0-9_-]+)/)?.[1];
-      state.verifyToken = logged;
-      rec(2, "mail_log row + FR subject, token redacted at rest", !!stored && /vérifi/i.test(m.subject ?? ""),
+      const leaks = serverOutputLeaksLink();
+      state.verifyToken = await issueHarnessToken(uA.id, "verify");
+      rec(2, "mail_log row + FR subject, body redacted at rest", !stored && /vérifi|confirmez/i.test(m.subject ?? "") && /redacted/i.test(m.body ?? ""),
         `mail_log#${m.id} status=${m.status} subject="${m.subject}" stored-body="${redact((m.body ?? "").replace(/\s+/g, " ")).slice(0, 120)}"`);
-      rec(2, "raw verify link readable from server stdout (dev links)", !!logged,
-        logged ? "PAWLS_DEV_MAIL_LINKS=1 link found for this recipient" : "no /verify-email?token= in the server log");
+      rec(2, "no raw verify/reset link in the server output (SEC-2026-001)", leaks.length === 0,
+        leaks.length ? `link found in server stdout: ${leaks.join(", ")}` : "server stdout carries no verify/reset link");
       if (!state.verifyToken) {
         rec(2, "verification token activates the account", false, "no raw token available — verification not exercised");
       } else {
@@ -265,9 +299,9 @@ async function main() {
         rec(2, "verification token activates the account", (v.status === 302 || v.status === 200) && after[0].email_verified === true,
           `HTTP ${v.status} -> ${v.location ?? ""}, email_verified=${after[0].email_verified}`);
       }
-      // B must be verified through the same real token: discovery filters candidates on
-      // email_verified_at, so without this flow 7 cannot see B (no SQL fixture is used).
-      const bTok = devLinkToken(B.email, "verify-email");
+      // B must be verified through a real token consumed over HTTP: discovery filters
+      // candidates on email_verified_at, so without this flow 7 cannot see B.
+      const bTok = await issueHarnessToken(uB.id, "verify");
       if (!bTok) {
         rec(2, "B verified via its own token (flow 7 prerequisite)", false, "no raw verify token for B");
       } else {
@@ -276,7 +310,7 @@ async function main() {
         rec(2, "B verified via its own token (flow 7 prerequisite)", (vb.status === 302 || vb.status === 200) && afterB[0].email_verified === true,
           `HTTP ${vb.status} -> ${vb.location ?? ""}, email_verified=${afterB[0].email_verified}`);
       }
-      rec(2, "email DELIVERY to a real inbox", false, "NOT PROVEN — no RESEND_API_KEY here; the app says \"aucun email envoyé\" and only logs TEST MODE");
+      rec(2, "email DELIVERY to a real inbox", false, "NOT PROVEN — no RESEND_API_KEY here; the mailer fails closed (unconfigured) and sends nothing");
     }
   }
 
@@ -290,8 +324,9 @@ async function main() {
     const bad = await login(A.email, "Wrong-Password-999", new Jar(), "login A wrong password");
     rec(3, "wrong password rejected", bad.status === 401, `HTTP ${bad.status}`);
 
-    const noSession = await call("/api/match/mine");
-    rec(3, "anonymous session has no user", noSession.json?.user === null, `user=${JSON.stringify(noSession.json?.user)}`);
+    const noSession = await call("/auth/me");
+    rec(3, "anonymous session has no user", (noSession.status === 200 || noSession.status === 401) && noSession.json?.user == null,
+      `HTTP ${noSession.status} user=${JSON.stringify(noSession.json?.user)}`);
   }
 
   // ═══ 4. Password reset (on account D) ══════════════════════════════════════
@@ -301,12 +336,12 @@ async function main() {
       'SELECT id, subject, body FROM mail_log WHERE lower("to")=lower($1) ORDER BY id DESC LIMIT 1',
       [D.email],
     );
-    const tok = devLinkToken(D.email, "reset-password");
+    const tok = await issueHarnessToken(uD.id, "reset");
     state.resetToken = tok;
-    rec(4, "reset request accepted + reset mail composed", req.status === 200 && !!tok,
-      `HTTP ${req.status}, mail_log#${rows[0]?.id} subject="${rows[0]?.subject}" token=${tok ? "from server stdout (dev link)" : "MISSING"}`);
+    rec(4, "reset request accepted + reset mail composed", req.status === 200 && !!tok && !!rows[0],
+      `HTTP ${req.status}, mail_log#${rows[0]?.id} subject="${rows[0]?.subject}" token=${tok ? "issued by the harness (preview branch, hash-only row)" : "MISSING"}`);
     if (!tok) {
-      rec(4, "reset token applied", false, "no /reset-password?token= in the server log — reset not exercised");
+      rec(4, "reset token applied", false, "no reset token issued — reset not exercised");
     } else {
 
     const reset = await call("/auth/password-reset", { form: { token: tok, password: PW2 }, label: "reset consume" });
